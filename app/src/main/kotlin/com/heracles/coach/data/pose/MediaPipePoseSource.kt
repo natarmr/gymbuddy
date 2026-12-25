@@ -101,7 +101,12 @@ class MediaPipePoseSource(
     ): PoseFrame {
         val startNs = System.nanoTime()
         val needed = width * height * 4
-        if (reusableBuffer.capacity() < needed) {
+        if (rgba.remaining() != needed) {
+            // Buffer/resolution mismatch (stale frame after resolution change):
+            // skip instead of handing MediaPipe a wrong-sized buffer.
+            return PoseFrame.empty(timestampMs)
+        }
+        if (reusableBuffer.capacity() != needed) {
             reusableBuffer = ByteBuffer.allocateDirect(needed)
         }
         reusableBuffer.clear()

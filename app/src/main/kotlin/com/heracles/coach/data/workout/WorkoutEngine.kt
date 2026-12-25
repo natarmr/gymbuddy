@@ -151,12 +151,18 @@ class WorkoutEngine(
             )
             latencyStats.recordRep(verdict is FormVerdict.Wrong)
             diagnosticLog.logRep(event.asMap() + mapOf("verdict" to verdictName(verdict)))
-            cueRequest = cueScheduler.onRepCompleted(
-                verdict = verdict,
-                repIndex = event.repIndex,
-                nowMs = now,
-                noPerson = noPerson,
-            )
+            // LowConfidence completions update HUD only — never speak "No person"
+            // together with a counted rep.
+            cueRequest = if (verdict is FormVerdict.LowConfidence) {
+                null
+            } else {
+                cueScheduler.onRepCompleted(
+                    verdict = verdict,
+                    repIndex = event.repIndex,
+                    nowMs = now,
+                    noPerson = false,
+                )
+            }
             cueDecision = cueRequest?.let { CueDecision(it.cue, "scheduled") }
             val heuristicScore = max(0.0, 100.0 - lastFaults.size * 20.0)
             lastLastRep = LastRep(

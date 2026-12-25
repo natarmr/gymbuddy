@@ -49,6 +49,7 @@ data class UiSnapshot(
     val modelMissing: Boolean = false,
     val statusMessage: String = "",
     val diagnostics: String = "",
+    val isFrontCamera: Boolean = false,
 )
 
 enum class WorkoutMode { CAMERA, REPLAY, MOCK }
@@ -231,6 +232,12 @@ class WorkoutCoordinator(
 
     fun recalibrate() = engine.recalibrate()
 
+    fun flipCamera() {
+        camera?.flipCamera()
+        overlay?.setMirrored(camera?.isFrontCamera ?: false)
+        publishUi()
+    }
+
     fun diagnosticJson(): String {
         lastVerification?.let { v ->
             engine.diagnosticLog.logEvent(
@@ -265,6 +272,7 @@ class WorkoutCoordinator(
             resolution = engine.analysisResolution,
             poseP95Ms = stats.poseP95Ms,
             fps = camera?.fps ?: 30.0,
+            isFrontCamera = camera?.isFrontCamera ?: false,
             droppedFrames = stats.droppedFrames + (camera?.droppedFrames?.get() ?: 0L),
             modelMissing = modelMissing,
             statusMessage = statusMessage,

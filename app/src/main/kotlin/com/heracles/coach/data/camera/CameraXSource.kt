@@ -50,6 +50,10 @@ class CameraXSource(
     private var draining = false
     private var cameraProvider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
+    private var previewUseCase: Preview? = null
+    private var lifecycleOwner: LifecycleOwner? = null
+    private var previewView: PreviewView? = null
+    private var lensFacing: Int = CameraSelector.LENS_FACING_BACK
     private val workScope = CoroutineScope(
         Executors.newSingleThreadExecutor { r -> Thread(r, "pose-inference") }.asCoroutineDispatcher()
             + SupervisorJob(),
@@ -77,54 +81,87 @@ class CameraXSource(
         synchronized(lock) {
             analysisWidth = width
             analysisHeight = height
+            pending?.let { it.buffer.clear() }
+            pending = null
             bufferPool.clear()
             val needed = width * height * 4
             repeat(3) { bufferPool.addLast(ByteBuffer.allocateDirect(needed)) }
-            pending = null
         }
     }
 
+    val isFrontCamera: Boolean get() = lensFacing == CameraSelector.LENS_FACING_FRONT
+
+    /** Flip between front and back camera, rebinding preview + analysis. */
+    fun flipCamera() {
+        lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+            CameraSelector.LENS_FACING_FRONT
+        } else {
+            CameraSelector.LENS_FACING_BACK
+        }
+        val owner = lifecycleOwner ?: return
+        val view = previewView ?: return
+        val provider = cameraProvider ?: return
+        try {
+            provider.unbindAll()
+            val preview = buildPreview(view)
+            val analysis = buildAnalysis()
+            this.analysis = analysis
+            provider.bindToLifecycle(owner, cameraSelector(), preview, analysis)
+        } catch (error: Exception) {
+            onError("Camera flip failed: ${error.message}")
+        }
+    }
+
+    private fun cameraSelector(): CameraSelector =
+        if (isFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+
+    private fun buildPreview(view: PreviewView): Preview =
+        Preview.Builder()
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            Size(1280, 720),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                        )
+                    )
+                    .build()
+            )
+            .build()
+            .also { it.setSurfaceProvider(view.surfaceProvider) }
+
+    private fun buildAnalysis(): ImageAnalysis =
+        ImageAnalysis.Builder()
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            Size(analysisWidth, analysisHeight),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                        )
+                    )
+                    .build()
+            )
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+            .build()
+            .also { it.setAnalyzer(cameraExecutor, ::analyze) }
+
     fun start(lifecycleOwner: LifecycleOwner, previewView: PreviewView) {
+        this.lifecycleOwner = lifecycleOwner
+        this.previewView = previewView
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
             try {
                 val provider = providerFuture.get()
                 cameraProvider = provider
-                val preview = Preview.Builder()
-                    .setResolutionSelector(
-                        ResolutionSelector.Builder()
-                            .setResolutionStrategy(
-                                ResolutionStrategy(
-                                    Size(1280, 720),
-                                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
-                                )
-                            )
-                            .build()
-                    )
-                    .build()
-                    .also { it.setSurfaceProvider(previewView.surfaceProvider) }
-
-                analysis = ImageAnalysis.Builder()
-                    .setResolutionSelector(
-                        ResolutionSelector.Builder()
-                            .setResolutionStrategy(
-                                ResolutionStrategy(
-                                    Size(640, 480),
-                                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
-                                )
-                            )
-                            .build()
-                    )
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
-                    .build()
-                    .also { it.setAnalyzer(cameraExecutor, ::analyze) }
-
+                previewUseCase = buildPreview(previewView)
+                analysis = buildAnalysis()
                 provider.unbindAll()
                 provider.bindToLifecycle(
                     lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
+                    cameraSelector(),
+                    previewUseCase,
                     analysis,
                 )
             } catch (error: Exception) {
@@ -136,10 +173,13 @@ class CameraXSource(
     private fun analyze(image: ImageProxy) {
         val nowMs = System.currentTimeMillis()
         try {
-            val width = analysisWidth
-            val height = analysisHeight
-            val buffer = synchronized(lock) { bufferPool.removeFirstOrNull() }
-            if (buffer == null) {
+            val (width, height, buffer) = synchronized(lock) {
+                val w = analysisWidth
+                val h = analysisHeight
+                val buf = bufferPool.removeFirstOrNull()
+                Triple(w, h, buf)
+            }
+            if (buffer == null || buffer.capacity() != width * height * 4) {
                 droppedFrames.incrementAndGet()
                 return
             }

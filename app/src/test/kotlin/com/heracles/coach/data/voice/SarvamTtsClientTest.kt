@@ -43,7 +43,7 @@ class SarvamTtsClientTest {
             val cached = client.synthesize("Correct. Push through your heels.", "en-IN", SpeakerId(""), cacheFile)
             assertEquals(cacheFile, cached)
             assertTrue(cacheFile.exists())
-            assertTrue(capturedBody.contains("\"model\":\"bulbul:v4-flash\""))
+            assertTrue(capturedBody.contains("\"model\":\"bulbul:v4-pro\""))
             assertTrue(capturedBody.contains("\"language_code\":\"en-IN\""))
             assertEquals("test-key", capturedKey)
             // Cache hit: no additional network call

@@ -32,6 +32,10 @@ class SkeletonOverlayView @JvmOverloads constructor(
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
+    fun setMirrored(mirrored: Boolean) {
+        renderer.setMirrored(mirrored)
+    }
+
     fun setLandmarks(landmarks: List<Landmark>) {
         renderer.update(landmarks)
         requestRender()
@@ -45,6 +49,18 @@ class SkeletonOverlayView @JvmOverloads constructor(
     private class SkeletonRenderer : GLSurfaceView.Renderer {
         @Volatile
         private var hasPose = false
+
+        @Volatile
+        private var mirrored = false
+
+        fun setMirrored(value: Boolean) {
+            mirrored = value
+        }
+
+        private fun mapX(x: Float): Float {
+            val raw = if (mirrored) 1f - x else x
+            return raw * 2f - 1f
+        }
         private val lineCoords = FloatArray(PoseConnections.LINES.size * 2)
         private val pointCoords = FloatArray(33 * 2)
         private val keyPointCoords = FloatArray(PoseConnections.KEY_JOINTS.size * 2)
@@ -67,12 +83,12 @@ class SkeletonOverlayView @JvmOverloads constructor(
             var write = 0
             for (i in PoseConnections.LINES) {
                 val lm = landmarks[i]
-                lineCoords[write++] = lm.x * 2f - 1f
+                lineCoords[write++] = mapX(lm.x)
                 lineCoords[write++] = 1f - lm.y * 2f
             }
             for (i in 0 until 33) {
                 val lm = landmarks[i]
-                pointCoords[i * 2] = lm.x * 2f - 1f
+                pointCoords[i * 2] = mapX(lm.x)
                 pointCoords[i * 2 + 1] = 1f - lm.y * 2f
                 if (lm.visibility < minVisibility) {
                     pointCoords[i * 2] = 10f // off-screen for low-visibility joints
@@ -80,7 +96,7 @@ class SkeletonOverlayView @JvmOverloads constructor(
             }
             for (j in PoseConnections.KEY_JOINTS.indices) {
                 val lm = landmarks[PoseConnections.KEY_JOINTS[j]]
-                keyPointCoords[j * 2] = lm.x * 2f - 1f
+                keyPointCoords[j * 2] = mapX(lm.x)
                 keyPointCoords[j * 2 + 1] = 1f - lm.y * 2f
             }
             hasPose = true

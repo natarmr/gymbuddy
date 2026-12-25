@@ -20,7 +20,7 @@ class AppSettingsTest {
         val settings = AppSettings()
         val key = settings.voiceCacheKey("  Correct. Push through your heels. ")
         assertEquals(
-            "bulbul:v4-flash||en-IN|22050|correct. push through your heels.",
+            "bulbul:v4-pro||en-IN|22050|correct. push through your heels.",
             key,
         )
         assertFalse(key.contains("sk-"))
@@ -31,8 +31,10 @@ class AppSettingsTest {
         val settings = AppSettings()
         assertEquals("squat", settings.exercise)
         assertEquals(Strictness.NORMAL, settings.strictness)
-        assertEquals(SarvamMode.CACHED, settings.sarvamMode)
-        assertEquals(SarvamModel.BULBUL_V4_FLASH, settings.sarvamModel)
+        assertEquals(SarvamMode.LIVE_FALLBACK, settings.sarvamMode)
+        assertEquals(SarvamModel.BULBUL_V4_PRO, settings.sarvamModel)
+        assertEquals("deepseekv4.1-flash-1214", settings.cloudVerifierModel)
+        assertTrue(settings.cloudVerificationEnabled)
         assertEquals(640, settings.analysisWidth)
         assertEquals(480, settings.analysisHeight)
         assertTrue(settings.minPoseDetectionConfidence in 0f..1f)

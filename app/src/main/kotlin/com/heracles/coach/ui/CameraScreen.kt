@@ -40,6 +40,7 @@ fun CameraScreen(
     previewView: PreviewView,
     overlayView: SkeletonOverlayView,
     onBack: () -> Unit,
+    onFlipCamera: () -> Unit,
     onRecalibrate: () -> Unit,
     onModeChange: (WorkoutMode) -> Unit,
     onStrictnessChange: (Strictness) -> Unit,
@@ -141,6 +142,7 @@ fun CameraScreen(
                     label = { Text("Mock") },
                 )
                 Spacer(Modifier.weight(1f))
+                FilterChip(selected = snapshot.isFrontCamera, onClick = onFlipCamera, label = { Text(if (snapshot.isFrontCamera) "Front" else "Back") })
                 FilterChip(selected = false, onClick = onRecalibrate, label = { Text("Recalibrate") })
             }
             Row(

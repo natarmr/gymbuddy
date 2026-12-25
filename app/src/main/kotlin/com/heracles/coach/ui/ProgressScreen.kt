@@ -26,6 +26,7 @@ fun ProgressScreen(
     snapshot: UiSnapshot,
     onTabChange: (HomeTab) -> Unit,
     onDiagnostics: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -56,6 +57,10 @@ fun ProgressScreen(
             Spacer(Modifier.height(24.dp))
             Button(onClick = onDiagnostics, modifier = Modifier.fillMaxWidth()) {
                 Text("Export diagnostics (redacted)")
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                Text("Sarvam settings")
             }
             Spacer(Modifier.height(16.dp))
             Text(

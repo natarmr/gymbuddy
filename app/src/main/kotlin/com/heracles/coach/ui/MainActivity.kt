@@ -23,7 +23,8 @@ import androidx.camera.view.PreviewView
 import com.heracles.coach.core.exercises.Strictness
 import com.heracles.coach.data.pose.MockPoseSource
 import com.heracles.coach.data.pose.ReplayPoseSource
-import com.heracles.coach.data.settings.AppSettings
+import com.heracles.coach.data.settings.EncryptedPrefsStore
+import com.heracles.coach.data.settings.SettingsRepository
 
 /** ApexForm-styled Trainer Home + camera workout flow. */
 class MainActivity : ComponentActivity() {
@@ -39,8 +40,12 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun CoachApp() {
         val context = LocalContext.current
-        var settings by remember { mutableStateOf(AppSettings()) }
+        val settingsRepository = remember(context) {
+            SettingsRepository(EncryptedPrefsStore(context))
+        }
+        var settings by remember { mutableStateOf(settingsRepository.load()) }
         var snapshot by remember { mutableStateOf(UiSnapshot()) }
+        var inSettings by remember { mutableStateOf(false) }
         var cameraGranted by remember { mutableStateOf(false) }
         var activeTab by remember { mutableStateOf(HomeTab.TRAINER) }
         var inWorkout by remember { mutableStateOf(false) }
@@ -90,6 +95,7 @@ class MainActivity : ComponentActivity() {
                 previewView = previewView,
                 overlayView = overlayView,
                 onBack = { inWorkout = false },
+                onFlipCamera = { coordinator?.flipCamera() },
                 onRecalibrate = { coordinator?.recalibrate() },
                 onModeChange = { mode ->
                     when (mode) {
@@ -106,6 +112,15 @@ class MainActivity : ComponentActivity() {
                 },
                 onStrictnessChange = { level -> settings = settings.copy(strictness = level) },
                 onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (inSettings) {
+            SettingsScreen(
+                repository = settingsRepository,
+                onBack = {
+                    inSettings = false
+                    settings = settingsRepository.load()
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -132,6 +147,7 @@ class MainActivity : ComponentActivity() {
                     snapshot = snapshot,
                     onTabChange = { activeTab = it },
                     onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
+                    onOpenSettings = { inSettings = true },
                     modifier = Modifier.fillMaxSize(),
                 )
             }

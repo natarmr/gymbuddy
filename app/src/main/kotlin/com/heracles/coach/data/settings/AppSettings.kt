@@ -7,6 +7,7 @@ import com.heracles.coach.core.feedback.CueCatalog
 enum class SarvamMode { CACHED, LIVE_FALLBACK, OFF }
 
 enum class SarvamModel(val wire: String) {
+    BULBUL_V4_PRO("bulbul:v4-pro"),
     BULBUL_V4_FLASH("bulbul:v4-flash"),
     BULBUL_V3("bulbul:v3"),
 }
@@ -26,8 +27,8 @@ data class AppSettings(
     val analysisWidth: Int = 640,
     val analysisHeight: Int = 480,
     val language: String = "en-IN",
-    val sarvamMode: SarvamMode = SarvamMode.CACHED,
-    val sarvamModel: SarvamModel = SarvamModel.BULBUL_V4_FLASH,
+    val sarvamMode: SarvamMode = SarvamMode.LIVE_FALLBACK,
+    val sarvamModel: SarvamModel = SarvamModel.BULBUL_V4_PRO,
     val sarvamVoice: String = "",
     val sarvamSampleRate: Int = 22050,
     val minPoseDetectionConfidence: Float = 0.5f,
@@ -36,9 +37,9 @@ data class AppSettings(
     val goodRepCueInterval: Int = 3,
     val cueCooldownMs: Long = 1500L,
     /** Optional post-local structured-JSON verification; never gates the hot loop. */
-    val cloudVerificationEnabled: Boolean = false,
-    val cloudVerifierEndpoint: String = "",
-    val cloudVerifierModel: String = "",
+    val cloudVerificationEnabled: Boolean = true,
+    val cloudVerifierEndpoint: String = "https://api.sarvam.ai/v1/chat/completions",
+    val cloudVerifierModel: String = "deepseekv4.1-flash-1214",
     val cloudVerifierHeader: String = "api-subscription-key",
     val cloudVerificationTimeoutMs: Long = 4000L,
     val sarvamApiKey: String = "",

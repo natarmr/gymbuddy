@@ -5,9 +5,26 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+fun envVal(name: String): String {
+    val envFile = file("../.env")
+    if (!envFile.exists()) return ""
+    return envFile.readLines().firstOrNull { it.startsWith("$name=") }
+        ?.substringAfter("=")?.trim()?.trim('"')?.trim('\'') ?: ""
+}
+
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     namespace = "com.heracles.coach"
     compileSdk = 36
+
+    defaultConfig {
+        buildConfigField("String", "SARVAM_API_KEY", "\"${envVal("SARVAM_API_KEY")}\"")
+        buildConfigField("String", "SARVAM_VERIFIER_ENDPOINT", "\"${envVal("SARVAM_VERIFIER_ENDPOINT").ifBlank { "https://api.sarvam.ai/v1/chat/completions" }}\"")
+        buildConfigField("String", "SARVAM_VERIFIER_MODEL", "\"${envVal("SARVAM_VERIFIER_MODEL").ifBlank { "deepseekv4.1-flash-1214" }}\"")
+    }
 
     defaultConfig {
         applicationId = "com.heracles.coach"

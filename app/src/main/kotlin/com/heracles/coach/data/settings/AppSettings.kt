@@ -35,7 +35,7 @@ data class AppSettings(
     val minPosePresenceConfidence: Float = 0.4f,
     val minTrackingConfidence: Float = 0.4f,
     val goodRepCueInterval: Int = 3,
-    val cueCooldownMs: Long = 1500L,
+    val cueCooldownMs: Long = 2000L,
     /** Optional post-local structured-JSON verification; never gates the hot loop. */
     val cloudVerificationEnabled: Boolean = true,
     val cloudVerifierEndpoint: String = "https://api.sarvam.ai/v1/chat/completions",

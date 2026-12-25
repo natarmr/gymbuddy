@@ -39,11 +39,13 @@ class WorkoutEngineReplayTest {
     fun lowConfidenceFramesNeverGradeAsWrong() {
         var nowMs = 0L
         val engine = WorkoutEngine(AppSettings(), source = "camera", clockMs = { nowMs })
-        repeat(6) {
+        repeat(6) { i ->
             val tick = engine.onPoseFrame(PoseFrame.empty(nowMs))
             assertEquals(0, tick.hud.rep.count)
             assertTrue(tick.verdict == null)
-            assertEquals(CueId.NO_PERSON, tick.cue?.cue)
+            // No-person latch: first empty frame speaks, subsequent frames stay silent until a person returns.
+            if (i == 0) assertEquals(CueId.NO_PERSON, tick.cue?.cue)
+            else assertTrue("latch must suppress repeat no-person cue", tick.cue?.cue == null)
             nowMs += 2000L
         }
     }

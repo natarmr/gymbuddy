@@ -58,12 +58,12 @@ fun TrainerHomeScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     Box(modifier = modifier.fillMaxSize().background(colors.surface)) {
-        Column(modifier = Modifier.fillMaxSize().padding(bottom = 76.dp)) {
-            // Header: blank logo slot (40x48) + Today + formatted date
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Header: blank logo slot (40x48) + Today + formatted date (moved down)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, top = 24.dp, end = 20.dp, bottom = 16.dp),
+                    .padding(start = 20.dp, top = 44.dp, end = 20.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -137,11 +137,14 @@ fun TrainerHomeScreen(
                 )
             }
         }
-
+        // Bottom bar lifted off the system gesture bar
+        Spacer(Modifier.height(12.dp))
         BottomNavBar(
             activeTab = activeTab,
             onTabChange = onTabChange,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp),
         )
     }
 }

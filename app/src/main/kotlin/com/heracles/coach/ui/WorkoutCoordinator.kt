@@ -277,7 +277,7 @@ class WorkoutCoordinator(
             poseP95Ms = stats.poseP95Ms,
             fps = camera?.fps ?: 30.0,
             isFrontCamera = camera?.isFrontCamera ?: false,
-            framingText = FramingChecker.guidance(engine.latestFraming),
+            framingText = FramingChecker.guidance(engine.latestFraming, settings.exercise),
             fullBodyInView = engine.latestFraming == Framing.FULL_BODY,
             droppedFrames = stats.droppedFrames + (camera?.droppedFrames?.get() ?: 0L),
             modelMissing = modelMissing,

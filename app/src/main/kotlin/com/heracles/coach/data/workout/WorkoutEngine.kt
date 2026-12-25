@@ -91,16 +91,19 @@ class WorkoutEngine(
     private var lastVerdict: FormVerdict = FormVerdict.LowConfidence
     private var lastLastRep: LastRep? = null
     private var lastFaults: List<String> = emptyList()
+    private var noPersonSpoken = false
 
     fun onPoseFrame(frame: PoseFrame): WorkoutTick {
         frameIdx++
         latencyStats.recordPoseMs(frame.latencyMs)
         latencyStats.recordFrameAgeMs(frame.frameAgeMs)
         val now = clockMs()
-        val framing = FramingChecker.check(frame)
+        val framing = FramingChecker.check(frame, definition.name)
         val noPerson = framing == Framing.NO_PERSON
         val partialBody = framing == Framing.PARTIAL_BODY
         latestFraming = framing
+        // No-person latch: speak once, then silence until a person is seen again.
+        if (!noPerson) noPersonSpoken = false
         val confidence = if (noPerson) 0f else frame.confidence
         latestConfidence = confidence
         val angles = if (noPerson) emptyMap() else jointAngles(frame.landmarks)
@@ -181,12 +184,19 @@ class WorkoutEngine(
             )
         } else if (assessment.phase == RepPhase.PAUSED) {
             // Low-confidence frames show "readjust camera" at most once per cooldown;
-            // they never produce a Wrong verdict or increment the rep count.
-            cueRequest = cueScheduler.onLowConfidence(
-                repIndex = phaseMachine.count,
-                nowMs = now,
-                noPerson = noPerson,
-            )
+            // no-person latch: once spoken, silence until a person is detected again.
+            cueRequest = if (noPerson && noPersonSpoken) {
+                null
+            } else {
+                cueScheduler.onLowConfidence(
+                    repIndex = phaseMachine.count,
+                    nowMs = now,
+                    noPerson = noPerson,
+                )
+            }
+            if (cueRequest?.cue == com.heracles.coach.core.model.CueId.NO_PERSON) {
+                noPersonSpoken = true
+            }
             cueDecision = cueRequest?.let { CueDecision(it.cue, "low_confidence") }
         }
 
@@ -198,7 +208,7 @@ class WorkoutEngine(
         val cueVisible = now - lastCueShownAtMs <= 2500L
         val cueState = if (cueJustIssued) "final" else "idle"
         // Partial body: HUD-only framing guidance, never the contradictory "No person" TTS.
-        val cueText = if (partialBody) FramingChecker.guidance(framing)
+        val cueText = if (partialBody) FramingChecker.guidance(framing, definition.name)
         else if (cueVisible) lastCueText else ""
         latestCueText = cueText
 

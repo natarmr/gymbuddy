@@ -5,7 +5,8 @@ import kotlin.math.cos
 
 /** Continuous synthetic squat for offline development without a camera or model. */
 class MockPoseSource(
-    private val cyclePeriodMs: Long = 2400L,
+    /** Full squat cycle (down + up). 5s default so Sarvam/cloud cues finish before the next rep. */
+    private val cyclePeriodMs: Long = 5000L,
     private val standingAngleDeg: Double = 178.0,
     private val bottomAngleDeg: Double = 90.0,
     private val leanDeg: Double = 4.0,

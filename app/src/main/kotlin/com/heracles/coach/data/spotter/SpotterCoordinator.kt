@@ -2,7 +2,8 @@ package com.heracles.coach.data.spotter
 
 import android.content.Context
 import com.heracles.coach.data.settings.AppSettings
-import com.heracles.coach.data.voice.AndroidTtsSpeaker
+import com.heracles.coach.data.voice.CachedVoiceSpeaker
+import com.heracles.coach.data.voice.SpeakerId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,10 +40,12 @@ class SpotterCoordinator(
 ) {
     private val appContext = context.applicationContext
     private val store = SpotterStore(File(appContext.filesDir, "spotter"))
-    private val stt = SarvamSttClient(settings.sarvamApiKey)
-    private val tts = AndroidTtsSpeaker(context) { _, _ -> }.apply {
-        setSpeechRate(settings.speechPace.toFloat())
-    }
+    private val stt = SarvamSttClient(settings.sarvamApiKey, languageCode = settings.language)
+    private val tts = CachedVoiceSpeaker(context, settings) { _, _ -> }
+    private val voiceTag: SpeakerId get() = SpeakerId(settings.sarvamVoice)
+
+    /** Speaks via cached Sarvam Bulbul voice with Android TTS fallback. */
+    private fun say(text: String) = tts.speakText(text, settings.language, voiceTag)
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var capture: VoiceCapture? = null
     private var countingJob: Job? = null
@@ -134,7 +137,7 @@ class SpotterCoordinator(
         countdownJob = scope.launch {
             for (n in 3 downTo 1) {
                 countdown = n
-                tts.speakText("$n", settings.language)
+                say(SpotterPhrases.number(n, settings.language))
                 publish()
                 delay(1000L)
             }
@@ -142,7 +145,7 @@ class SpotterCoordinator(
             state = SpotterState.AWAIT_GO
             statusMessage = "Say GO to start set 1."
             capture?.silenceTimeoutMs = 400L
-            tts.speakText("Say go", settings.language)
+            say(SpotterPhrases.sayGo(settings.language))
             publish()
         }
     }
@@ -161,7 +164,7 @@ class SpotterCoordinator(
         setStartedAtMs = System.currentTimeMillis()
         statusMessage = "Set $setIndex of ${cfg.sets} — counting to ${cfg.reps}. Say STOP to finish early."
         capture?.silenceTimeoutMs = 400L
-        tts.speakText("Go", settings.language)
+        say(SpotterPhrases.go(settings.language))
         publish()
         countingJob = scope.launch {
             for (rep in 1..cfg.reps) {
@@ -169,7 +172,7 @@ class SpotterCoordinator(
                 if (state != SpotterState.COUNTING) return@launch
                 currentReps = rep
                 elapsedSec = (System.currentTimeMillis() - setStartedAtMs) / 1000.0
-                tts.speakText("$rep", settings.language)
+                say(SpotterPhrases.number(rep, settings.language))
                 publish()
             }
             delay(repCadenceMs / 2)
@@ -201,11 +204,11 @@ class SpotterCoordinator(
                 day = day,
             ),
         )
-        tts.speakText("Set done", settings.language)
+        say(SpotterPhrases.setDone(settings.language))
         statusMessage = "Set $setIndex done — $currentReps reps."
         if (setIndex >= cfg.sets) {
             state = SpotterState.WORKOUT_DONE
-            tts.speakText("Workout done", settings.language)
+            say(SpotterPhrases.workoutDone(settings.language))
             capture?.stop()
         } else {
             setIndex++
@@ -215,7 +218,7 @@ class SpotterCoordinator(
                 if (state == SpotterState.SET_DONE) {
                     state = SpotterState.AWAIT_GO
                     statusMessage = "Say GO for set $setIndex."
-                    tts.speakText("Say go", settings.language)
+                    say(SpotterPhrases.sayGo(settings.language))
                     publish()
                 }
             }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Settings
 import com.heracles.coach.R
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -37,6 +39,7 @@ import java.time.format.DateTimeFormatter
 fun WelcomeScreen(
     onTrainer: () -> Unit,
     onSpotter: () -> Unit,
+    onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -54,13 +57,16 @@ fun WelcomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(Modifier.size(width = 40.dp, height = 48.dp)) // blank logo slot
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Ascend", style = MaterialTheme.typography.displaySmall, color = colors.onSurface)
                     Text(
                         LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, MMM d")),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                     )
+                }
+                IconButton(onClick = onSettings) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Language settings", tint = colors.onSurfaceVariant)
                 }
             }
 

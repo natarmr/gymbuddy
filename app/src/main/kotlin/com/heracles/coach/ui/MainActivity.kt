@@ -43,6 +43,7 @@ private sealed interface AppScreen {
     data object Camera : AppScreen
     data object Progress : AppScreen
     data object Settings : AppScreen
+    data object LanguageSettings : AppScreen
 }
 
 private sealed interface ActiveWorkout {
@@ -112,6 +113,10 @@ class MainActivity : ComponentActivity() {
                         confirmExit -> confirmExit = false
                         diagnosticsText != null -> diagnosticsText = null
                         screen == AppScreen.SpotterLog -> screen = AppScreen.Spotter
+                        screen == AppScreen.LanguageSettings -> {
+                            settings = settingsRepository.load()
+                            screen = AppScreen.Welcome
+                        }
                         analysisInProgress && activeWorkout is ActiveWorkout.Video -> confirmExit = true
                         screen != AppScreen.Welcome -> {
                             activeWorkout = ActiveWorkout.None
@@ -121,6 +126,7 @@ class MainActivity : ComponentActivity() {
                                 AppScreen.WorkoutOptions, AppScreen.Progress, AppScreen.Settings -> AppScreen.ExerciseGrid
                                 AppScreen.Camera -> AppScreen.WorkoutOptions
                                 AppScreen.SpotterLog -> AppScreen.Spotter
+                                AppScreen.LanguageSettings -> AppScreen.Welcome
                                 AppScreen.Welcome -> AppScreen.Welcome
                             }
                         }
@@ -201,6 +207,15 @@ class MainActivity : ComponentActivity() {
             AppScreen.Welcome -> WelcomeScreen(
                 onTrainer = { screen = AppScreen.ExerciseGrid },
                 onSpotter = { screen = AppScreen.Spotter },
+                onSettings = { screen = AppScreen.LanguageSettings },
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppScreen.LanguageSettings -> LanguageSettingsScreen(
+                repository = settingsRepository,
+                onBack = {
+                    settings = settingsRepository.load()
+                    screen = AppScreen.Welcome
+                },
                 modifier = Modifier.fillMaxSize(),
             )
             AppScreen.Spotter -> SpotterScreen(

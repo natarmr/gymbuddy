@@ -4,6 +4,7 @@ import android.Manifest
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -78,6 +79,35 @@ class MainActivity : ComponentActivity() {
 
         val previewView = remember { PreviewView(context) }
         val overlayView = remember { SkeletonOverlayView(context) }
+
+        // System back gesture walks the app's screen stack instead of exiting.
+        DisposableEffect(screen, analysisInProgress, activeWorkout, diagnosticsText, confirmExit) {
+            val callback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    when {
+                        confirmExit -> confirmExit = false
+                        diagnosticsText != null -> diagnosticsText = null
+                        analysisInProgress && activeWorkout is ActiveWorkout.Video -> confirmExit = true
+                        screen != AppScreen.Welcome -> {
+                            activeWorkout = ActiveWorkout.None
+                            screen = when (screen) {
+                                AppScreen.Spotter, AppScreen.ExerciseGrid -> AppScreen.Welcome
+                                AppScreen.WorkoutOptions, AppScreen.Progress, AppScreen.Settings -> AppScreen.ExerciseGrid
+                                AppScreen.Camera -> AppScreen.WorkoutOptions
+                                AppScreen.Welcome -> AppScreen.Welcome
+                            }
+                        }
+                        else -> {
+                            // At Welcome, let the system exit the activity.
+                            isEnabled = false
+                            this@MainActivity.onBackPressedDispatcher.onBackPressed()
+                        }
+                    }
+                }
+            }
+            this@MainActivity.onBackPressedDispatcher.addCallback(callback)
+            onDispose { callback.remove() }
+        }
         val permissionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { granted ->

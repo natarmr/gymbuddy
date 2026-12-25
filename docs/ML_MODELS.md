@@ -5,7 +5,7 @@
 | Model | Role | Where | Endpoint / artifact | Data sent |
 |---|---|---|---|---|
 | **MediaPipe PoseLandmarker Lite** (`pose_landmarker_lite.task`, 5,777,746 B, SHA-256 in `assets/pose/manifest.json`) | 33 normalized body landmarks + visibility; all angles computed locally (`AngleMath`: knee, hip, elbow, body_line, torso_lean_deg, shoulder/hip/elbow x/y) | On-device, GPU → NPU → CPU delegate ladder | Bundled asset, verified on first launch | Camera RGBA / decoded video frame — **never leaves the phone** |
-| **DeepSeek v4.1 Flash 1214** (`deepseekv4.1-flash-1214`, via Sarvam Token Factory) | General post-local form verification across all basic exercises (squat, bicep-curl, push-up, overhead-press, plank): reads the full angle snapshot + rep numbers and returns structured JSON (`verdict`, `whats_right`, `whats_wrong`, `correction`) | Cloud, **post-local**, async on `voice-cue` executor | `https://api.sarvam.ai/v1/chat/completions` (configurable in Settings); header `api-subscription-key` | Rep numbers + all computed angles in degrees + exercise name/status + local verdict. No frames, video, audio, raw landmarks, or keys in body. |
+| **DeepSeek v4.1 Flash 1214** (`deepseekv4.1-flash-1214`, via Sarvam Token Factory) | General post-local form verification across 16 basic workouts: reads **only exercise-relevant signals** (`ExerciseSignals`) and returns structured JSON (`verdict`, `whats_right`, `whats_wrong`, `correction`) | Cloud, **post-local**, async on `voice-cue` executor | `https://api.sarvam.ai/v1/chat/completions` (configurable in Settings); header `api-subscription-key` | Exercise name/status + selected signals only (e.g. push-up: elbow angles, body_line, shoulder/head height; squat: knee/hip/torso lean) + confidence + local verdict. No frames, video, audio, raw landmarks, or keys in body. |
 | **Sarvam Bulbul v4 Pro** (`bulbul:v4-pro`) | Text-to-speech only: renders short corrections (≤10 words); voice tags selectable for success vs correction; pace 1.15 default | Cloud on cache miss, cached WAV on hit | `https://api.sarvam.ai/text-to-speech`; header `api-subscription-key` | Static correction text + language + pace + voice tag |
 | **Android `TextToSpeech`** | Offline fallback when no cached WAV and Sarvam unavailable | On-device | System TTS engine | Short correction text |
 
@@ -39,10 +39,11 @@ Actual cumulative query counts (`verifier_queries`, `tts_queries`,
   plank (body_line, no rep count) — the latter four are `EXPERIMENTAL` locally.
 - `PhaseMachine` drives rep count from `definition.trackedAngle`, so curl /
   push-up / press count on elbow flexion rather than knee angle.
-- `VerificationRequest` sends **all** computed angles in the current frame plus
-  `trackedAngle`, `exercise`, `exerciseStatus`, `depthDeg`, `tempoSec`,
-  `torsoLeanDeg`, `kneeDriftDeg`, `valid`, `confidence`, and `localVerdict`.
-  The system prompt instructs the model to apply exercise-appropriate angle
+- `VerificationRequest` sends **only exercise-relevant signals** via
+  `ExerciseSignals.signalsOnly()` plus `trackedAngle`, `exercise`,
+  `exerciseStatus`, `confidence`, and `localVerdict`. Push-up gets elbow angles,
+  body-line, shoulder/head height; squat gets knee/hip/torso lean — no generic
+  angle dump. The system prompt instructs the model to apply exercise-appropriate
   norms instead of squat thresholds.
 - Bulbul v4 Pro voice tags for success (`successVoiceTag`) and correction
   (`correctionVoiceTag`) and `speechPace` are configurable in Settings; defaults

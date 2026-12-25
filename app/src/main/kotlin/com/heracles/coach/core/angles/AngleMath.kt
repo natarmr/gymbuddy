@@ -110,6 +110,8 @@ fun jointAngles(points: List<Point3>): Map<String, Double> {
     result["shoulder_y"] = (p("left_shoulder").y + p("right_shoulder").y) / 2
     result["hip_y"] = (p("left_hip").y + p("right_hip").y) / 2
     result["elbow_x"] = (p("left_elbow").x + p("right_elbow").x) / 2
+    result["nose_y"] = points[0].y
+    result["ankle_y"] = (points[LandmarkIndex.LEFT_ANKLE].y + points[LandmarkIndex.RIGHT_ANKLE].y) / 2
     torsoLeanDeg(points)?.let { result["torso_lean_deg"] = it }
     return result
 }

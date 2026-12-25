@@ -1,5 +1,6 @@
 package com.heracles.coach.data.cloud
 
+import com.heracles.coach.core.exercises.ExerciseSignals
 import com.heracles.coach.core.feedback.CueCatalog
 import com.heracles.coach.core.model.FormVerdict
 import com.heracles.coach.core.model.RepFeatures
@@ -7,8 +8,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * Deterministic rep numbers + full locally computed angle snapshot.
- * Never contains frames, video, audio, landmarks, or API keys.
+ * Exercise-specific deterministic signals only. E.g. push-up sends elbow angles,
+ * body-line, head/shoulder height; squat sends knee/hip/torso lean — never a
+ * generic dump of every angle, and never frames, video, audio, or API keys.
  */
 @Serializable
 data class VerificationRequest(
@@ -16,13 +18,7 @@ data class VerificationRequest(
     val repIndex: Int,
     val exerciseStatus: String = "VALIDATED",
     val trackedAngle: String = "knee",
-    /** All locally computed angles in degrees (knee, hip, elbow, body_line, torso_lean_deg, ...). */
-    val angles: Map<String, Float> = emptyMap(),
-    val depthDeg: Float,
-    val tempoSec: Float,
-    val torsoLeanDeg: Float,
-    val kneeDriftDeg: Float? = null,
-    val valid: Boolean = true,
+    val signals: Map<String, Float> = emptyMap(),
     val confidence: Float = 1f,
     val localVerdict: String,
 ) {
@@ -38,12 +34,12 @@ data class VerificationRequest(
             repIndex = features.repIndex,
             exerciseStatus = exerciseStatus,
             trackedAngle = trackedAngle,
-            angles = angles.mapValues { (_, v) -> v.toFloat() },
-            depthDeg = features.depthDeg,
-            tempoSec = features.tempoSec,
-            torsoLeanDeg = features.torsoLeanDeg,
-            kneeDriftDeg = features.kneeDriftDeg,
-            valid = features.valid,
+            signals = ExerciseSignals.signalsOnly(
+                exercise = features.exercise,
+                angles = angles,
+                depthDeg = features.depthDeg,
+                tempoSec = features.tempoSec,
+            ),
             confidence = features.confidence,
             localVerdict = when (localVerdict) {
                 FormVerdict.Correct -> "Correct"

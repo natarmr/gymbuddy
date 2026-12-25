@@ -24,7 +24,10 @@ class ExerciseRegistryTest {
         assertEquals("bicep-curl", registry.select("BICEP_CURLS").name)
         assertEquals("bicep-curl", registry.select("bicep_curls").name)
         assertEquals("push-up", registry.select("pushups").name)
-        assertEquals("overhead-press", registry.select("shoulder press").name)
+        assertEquals("overhead-press", registry.select("overhead press").name)
+        assertEquals("shoulder-press", registry.select("shoulder press").name)
+        assertEquals(16, defaultRegistry.list().size)
+        assertEquals(16, defaultRegistry.list().map { it.displayCode() }.toSet().size)
         assertEquals("plank", registry.select("planks").name)
     }
 

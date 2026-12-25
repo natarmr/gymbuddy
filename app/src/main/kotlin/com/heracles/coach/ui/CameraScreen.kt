@@ -60,7 +60,6 @@ fun CameraScreen(
     onRecalibrate: () -> Unit,
     onModeChange: (WorkoutMode) -> Unit,
     onStrictnessChange: (Strictness) -> Unit,
-    onExerciseChange: (String) -> Unit,
     onDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -80,12 +79,19 @@ fun CameraScreen(
                 IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                 }
-                Text(
-                    "Record form",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = colors.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Record form",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = colors.onSurface,
+                    )
+                    Text(
+                        snapshot.exercise.replace('-', ' ').replaceFirstChar { it.uppercase() }
+                            + " · " + snapshot.exerciseStatus,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .clickable(onClick = onDiagnostics)
@@ -295,39 +301,6 @@ fun CameraScreen(
                         color = colors.onSurface,
                     )
                     Text(formSub, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Exercise selector (all basic workouts; validated vs experimental shown)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val exercises = listOf("squat", "bicep-curl", "push-up", "overhead-press", "plank")
-                exercises.forEach { name ->
-                    val selected = name == snapshot.exercise
-                    val short = when (name) {
-                        "bicep-curl" -> "Curl"
-                        "push-up" -> "Push-up"
-                        "overhead-press" -> "Press"
-                        else -> name.replaceFirstChar { it.uppercase() }
-                    }
-                    Text(
-                        short,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                        color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
-                        modifier = Modifier
-                            .then(
-                                if (selected) Modifier.background(colors.primary, RoundedCornerShape(999.dp))
-                                else Modifier
-                                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(999.dp))
-                                    .background(colors.surface, RoundedCornerShape(999.dp)),
-                            )
-                            .clickable { onExerciseChange(name) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
                 }
             }
 

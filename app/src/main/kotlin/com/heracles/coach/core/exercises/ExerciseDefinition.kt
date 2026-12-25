@@ -21,6 +21,8 @@ enum class Strictness(val wire: String) {
 /** Exercise thresholds and metadata; ported from Heracles `repcoach/exercises.py`. */
 data class ExerciseDefinition(
     val name: String,
+    /** Two-letter code used for the Trainer workout grid buttons (no logos). */
+    val code: String = "",
     val trackedLandmarks: List<String>,
     val trackedAngle: String,
     val downDeg: Double,
@@ -38,6 +40,9 @@ data class ExerciseDefinition(
 ) {
     /** Effective phase thresholds for a strictness level. */
     fun thresholds(strictness: Strictness = Strictness.NORMAL): Map<String, Double> {
+        if (perStrictnessOverrides.isEmpty()) {
+            return mapOf("down_deg" to downDeg, "up_deg" to upDeg)
+        }
         val overrides = perStrictnessOverrides[strictness.wire]
             ?: throw IllegalArgumentException(
                 "strictness must be one of: ${perStrictnessOverrides.keys.joinToString(", ")}"
@@ -47,9 +52,14 @@ data class ExerciseDefinition(
         return base
     }
 
+    fun displayName(): String = name.split('-').joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
+
+    fun displayCode(): String = code.ifBlank { name.take(2).uppercase() }
+
     /** Public surface: status is always included so non-squat modes cannot be mistaken for validated. */
     fun publicMap(): Map<String, Any> = mapOf(
         "name" to name,
+        "code" to displayCode(),
         "status" to status.wire,
         "camera_view_required" to cameraViewRequired,
         "aliases" to aliases,
@@ -71,6 +81,7 @@ private fun strictness(down: Double, up: Double): Map<String, Map<String, Double
 
 val SQUAT = ExerciseDefinition(
     name = "squat",
+    code = "SQ",
     trackedLandmarks = listOf("shoulder", "hip", "knee", "ankle"),
     trackedAngle = "knee",
     downDeg = 125.0,
@@ -97,6 +108,7 @@ val DEFAULT_EXERCISES = listOf(
     SQUAT,
     ExerciseDefinition(
         name = "bicep-curl",
+        code = "BC",
         aliases = listOf("curl", "curls", "bicep curl", "bicep curls"),
         trackedLandmarks = listOf("shoulder", "elbow", "wrist", "hip"),
         trackedAngle = "elbow",
@@ -117,6 +129,7 @@ val DEFAULT_EXERCISES = listOf(
     ),
     ExerciseDefinition(
         name = "push-up",
+        code = "PU",
         aliases = listOf("pushup", "pushups", "push up", "push-ups"),
         trackedLandmarks = listOf("shoulder", "elbow", "wrist", "hip", "ankle"),
         trackedAngle = "elbow",
@@ -136,7 +149,8 @@ val DEFAULT_EXERCISES = listOf(
     ),
     ExerciseDefinition(
         name = "overhead-press",
-        aliases = listOf("press", "shoulder-press", "shoulder press", "overhead press"),
+        code = "OP",
+        aliases = listOf("press", "overhead press", "ohp"),
         trackedLandmarks = listOf("shoulder", "elbow", "wrist", "hip"),
         trackedAngle = "elbow",
         downDeg = 90.0,
@@ -155,6 +169,7 @@ val DEFAULT_EXERCISES = listOf(
     ),
     ExerciseDefinition(
         name = "plank",
+        code = "PL",
         aliases = listOf("planks"),
         trackedLandmarks = listOf("shoulder", "hip", "ankle"),
         trackedAngle = "body_line",
@@ -174,4 +189,27 @@ val DEFAULT_EXERCISES = listOf(
         status = ExerciseStatus.EXPERIMENTAL,
         countsReps = false,
     ),
+    // 11 additional basic workouts (defaults — user can refine later)
+    ExerciseDefinition("lunge", "LN", listOf("hip", "knee", "ankle"), "knee", 130.0, 165.0, 35.0, 3, 0.4,
+        cameraViewRequired = "side", status = ExerciseStatus.EXPERIMENTAL),
+    ExerciseDefinition("deadlift", "DL", listOf("hip", "knee", "shoulder"), "hip", 100.0, 165.0, 65.0, 3, 0.4,
+        cameraViewRequired = "side", status = ExerciseStatus.EXPERIMENTAL),
+    ExerciseDefinition("hip-thrust", "HT", listOf("shoulder", "hip", "knee"), "hip", 120.0, 175.0, 55.0, 3, 0.4,
+        cameraViewRequired = "side, level floor", status = ExerciseStatus.EXPERIMENTAL),
+    ExerciseDefinition("calf-raise", "CR", listOf("knee", "ankle", "hip"), "body_line", 168.0, 180.0, 12.0, 3, 0.4,
+        cameraViewRequired = "side", status = ExerciseStatus.EXPERIMENTAL, countsReps = false),
+    ExerciseDefinition("pull-up", "CH", listOf("shoulder", "elbow", "wrist"), "elbow", 50.0, 160.0, 110.0, 3, 0.4,
+        cameraViewRequired = "side", status = ExerciseStatus.EXPERIMENTAL),
+    ExerciseDefinition("tricep-dip", "TD", listOf("shoulder", "elbow", "wrist"), "elbow", 90.0, 160.0, 70.0, 3, 0.4,
+        cameraViewRequired = "side", status = ExerciseStatus.EXPERIMENTAL),
+    ExerciseDefinition("bent-over-row", "BO", listOf("shoulder", "elbow", "hip"), "elbow", 70.0, 160.0, 90.0, 3, 0.4,
+        cameraViewRequired = "side", status = ExerciseStatus.EXPERIMENTAL),
+    ExerciseDefinition("side-plank", "SP", listOf("shoulder", "hip", "ankle"), "body_line", 168.0, 180.0, 12.0, 4, 0.4,
+        cameraViewRequired = "side, level floor", status = ExerciseStatus.EXPERIMENTAL, countsReps = false),
+    ExerciseDefinition("sit-up", "SU", listOf("shoulder", "hip", "knee"), "hip", 70.0, 150.0, 80.0, 3, 0.4,
+        cameraViewRequired = "side, level floor", status = ExerciseStatus.EXPERIMENTAL),
+    ExerciseDefinition("shoulder-press", "SH", listOf("shoulder", "elbow", "wrist"), "elbow", 90.0, 170.0, 80.0, 3, 0.4,
+        cameraViewRequired = "side", status = ExerciseStatus.EXPERIMENTAL),
+    ExerciseDefinition("front-raise", "FR", listOf("shoulder", "elbow", "wrist"), "elbow", 120.0, 175.0, 55.0, 3, 0.4,
+        cameraViewRequired = "side", status = ExerciseStatus.EXPERIMENTAL),
 )

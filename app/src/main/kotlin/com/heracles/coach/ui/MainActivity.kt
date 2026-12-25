@@ -22,11 +22,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.camera.view.PreviewView
+import com.heracles.coach.core.exercises.defaultRegistry
 import com.heracles.coach.core.exercises.Strictness
 import com.heracles.coach.data.pose.MockPoseSource
 import com.heracles.coach.data.pose.ReplayPoseSource
 import com.heracles.coach.data.settings.EncryptedPrefsStore
 import com.heracles.coach.data.settings.SettingsRepository
+
+private sealed interface AppScreen {
+    data object Welcome : AppScreen
+    data object Spotter : AppScreen
+    data object ExerciseGrid : AppScreen
+    data object WorkoutOptions : AppScreen
+    data object Camera : AppScreen
+    data object Progress : AppScreen
+    data object Settings : AppScreen
+}
 
 private sealed interface ActiveWorkout {
     data object None : ActiveWorkout
@@ -36,7 +47,7 @@ private sealed interface ActiveWorkout {
     data object Mock : ActiveWorkout
 }
 
-/** Ascend — Trainer Home + camera / video / replay / mock workout flow. */
+/** Ascend — Welcome → Trainer (16 workouts → Record/Camera) or Spotter. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,10 +66,9 @@ class MainActivity : ComponentActivity() {
             SettingsRepository(EncryptedPrefsStore(context))
         }
         var settings by remember { mutableStateOf(settingsRepository.load()) }
+        var screen by remember { mutableStateOf<AppScreen>(AppScreen.Welcome) }
         var snapshot by remember { mutableStateOf(UiSnapshot()) }
-        var inSettings by remember { mutableStateOf(false) }
         var cameraGranted by remember { mutableStateOf(false) }
-        var activeTab by remember { mutableStateOf(HomeTab.TRAINER) }
         var activeWorkout by remember { mutableStateOf<ActiveWorkout>(ActiveWorkout.None) }
         var analysisInProgress by remember { mutableStateOf(false) }
         var confirmExit by remember { mutableStateOf(false) }
@@ -72,8 +82,12 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.RequestPermission()
         ) { granted ->
             cameraGranted = granted
-            if (granted) activeWorkout = ActiveWorkout.Camera
-            else statusText = "Camera permission denied — using local replay."
+            if (granted) {
+                screen = AppScreen.Camera
+                activeWorkout = ActiveWorkout.Camera
+            } else {
+                statusText = "Camera permission denied — use a recorded video."
+            }
         }
         val pickVideoLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.GetContent()
@@ -86,12 +100,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }.getOrNull() ?: "Selected video"
                 statusText = "Selected: $name — analyzing on-device."
+                screen = AppScreen.Camera
                 activeWorkout = ActiveWorkout.Video(uri)
             }
         }
 
         fun replayJson(): String = context.assets.open("fixtures/video1_knees.json")
             .bufferedReader().use { it.readText() }
+
+        fun leaveWorkout(destination: AppScreen) {
+            activeWorkout = ActiveWorkout.None
+            screen = destination
+        }
 
         DisposableEffect(settings) {
             val c = WorkoutCoordinator(
@@ -120,8 +140,48 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (activeWorkout != ActiveWorkout.None) {
-            CameraScreen(
+        when (screen) {
+            AppScreen.Welcome -> WelcomeScreen(
+                onTrainer = { screen = AppScreen.ExerciseGrid },
+                onSpotter = { screen = AppScreen.Spotter },
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppScreen.Spotter -> SpotterScreen(
+                onBack = { screen = AppScreen.Welcome },
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppScreen.ExerciseGrid -> ExerciseGridScreen(
+                exercises = defaultRegistry.list(),
+                selectedExercise = settings.exercise,
+                onSelect = { name ->
+                    settings = settingsRepository.load().copy(exercise = name)
+                    settingsRepository.save(settings)
+                    screen = AppScreen.WorkoutOptions
+                },
+                onBack = { screen = AppScreen.Welcome },
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppScreen.WorkoutOptions -> TrainerHomeScreen(
+                activeTab = HomeTab.TRAINER,
+                statusText = statusText,
+                exerciseName = defaultRegistry.select(settings.exercise).displayName(),
+                onChangeWorkout = { screen = AppScreen.ExerciseGrid },
+                onTabChange = { tab ->
+                    if (tab == HomeTab.PROGRESS) screen = AppScreen.Progress
+                },
+                onUploadTap = { pickVideoLauncher.launch("video/*") },
+                onRecordTap = {
+                    if (cameraGranted) {
+                        screen = AppScreen.Camera
+                        activeWorkout = ActiveWorkout.Camera
+                    } else {
+                        permissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                onClearStatus = { statusText = null },
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppScreen.Camera -> CameraScreen(
                 snapshot = snapshot,
                 strictness = settings.strictness,
                 previewView = previewView,
@@ -130,7 +190,7 @@ class MainActivity : ComponentActivity() {
                     if (analysisInProgress && activeWorkout is ActiveWorkout.Video) {
                         confirmExit = true
                     } else {
-                        activeWorkout = ActiveWorkout.None
+                        leaveWorkout(AppScreen.WorkoutOptions)
                     }
                 },
                 onFlipCamera = { coordinator?.flipCamera() },
@@ -139,54 +199,42 @@ class MainActivity : ComponentActivity() {
                     if (analysisInProgress && activeWorkout is ActiveWorkout.Video && mode != WorkoutMode.VIDEO) {
                         confirmExit = true
                     } else {
-                        activeWorkout = when (mode) {
-                            WorkoutMode.CAMERA -> if (cameraGranted) ActiveWorkout.Camera else {
+                        when (mode) {
+                            WorkoutMode.CAMERA -> if (cameraGranted) {
+                                activeWorkout = ActiveWorkout.Camera
+                            } else {
                                 permissionLauncher.launch(Manifest.permission.CAMERA)
-                                ActiveWorkout.None
                             }
-                            WorkoutMode.VIDEO -> ActiveWorkout.Replay // placeholder; picker launched below
-                            WorkoutMode.REPLAY -> ActiveWorkout.Replay
-                            WorkoutMode.MOCK -> ActiveWorkout.Mock
+                            WorkoutMode.VIDEO -> pickVideoLauncher.launch("video/*")
+                            WorkoutMode.REPLAY -> activeWorkout = ActiveWorkout.Replay
+                            WorkoutMode.MOCK -> activeWorkout = ActiveWorkout.Mock
                         }
-                        if (mode == WorkoutMode.VIDEO) pickVideoLauncher.launch("video/*")
                     }
                 },
-                onStrictnessChange = { level -> settings = settings.copy(strictness = level) },
-                onExerciseChange = { name -> settings = settings.copy(exercise = name) },
+                onStrictnessChange = { level ->
+                    settings = settings.copy(strictness = level)
+                    settingsRepository.save(settings)
+                },
                 onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
                 modifier = Modifier.fillMaxSize(),
             )
-        } else if (inSettings) {
-            SettingsScreen(
+            AppScreen.Progress -> ProgressScreen(
+                snapshot = snapshot,
+                onTabChange = { tab ->
+                    if (tab == HomeTab.TRAINER) screen = AppScreen.WorkoutOptions
+                },
+                onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
+                onOpenSettings = { screen = AppScreen.Settings },
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppScreen.Settings -> SettingsScreen(
                 repository = settingsRepository,
                 onBack = {
-                    inSettings = false
                     settings = settingsRepository.load()
+                    screen = AppScreen.Progress
                 },
                 modifier = Modifier.fillMaxSize(),
             )
-        } else {
-            when (activeTab) {
-                HomeTab.TRAINER -> TrainerHomeScreen(
-                    activeTab = activeTab,
-                    statusText = statusText,
-                    onTabChange = { activeTab = it },
-                    onUploadTap = { pickVideoLauncher.launch("video/*") },
-                    onRecordTap = {
-                        if (cameraGranted) activeWorkout = ActiveWorkout.Camera
-                        else permissionLauncher.launch(Manifest.permission.CAMERA)
-                    },
-                    onClearStatus = { statusText = null },
-                    modifier = Modifier.fillMaxSize(),
-                )
-                HomeTab.PROGRESS -> ProgressScreen(
-                    snapshot = snapshot,
-                    onTabChange = { activeTab = it },
-                    onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
-                    onOpenSettings = { inSettings = true },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
         }
 
         if (confirmExit) {
@@ -197,7 +245,7 @@ class MainActivity : ComponentActivity() {
                 confirmButton = {
                     TextButton(onClick = {
                         confirmExit = false
-                        activeWorkout = ActiveWorkout.None
+                        leaveWorkout(AppScreen.WorkoutOptions)
                         statusText = "Video analysis cancelled."
                     }) { Text("Leave") }
                 },

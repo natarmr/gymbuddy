@@ -51,6 +51,8 @@ enum class HomeTab { TRAINER, PROGRESS }
 fun TrainerHomeScreen(
     activeTab: HomeTab,
     statusText: String?,
+    exerciseName: String? = null,
+    onChangeWorkout: () -> Unit = {},
     onTabChange: (HomeTab) -> Unit,
     onUploadTap: () -> Unit,
     onRecordTap: () -> Unit,
@@ -69,12 +71,22 @@ fun TrainerHomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(Modifier.size(width = 40.dp, height = 48.dp)) // logo goes here
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Today", style = MaterialTheme.typography.displaySmall, color = colors.onSurface)
                     Text(
-                        LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, MMM d")),
+                        if (exerciseName != null) "$exerciseName · " +
+                            LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+                        else LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, MMM d")),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
+                    )
+                }
+                if (exerciseName != null) {
+                    Text(
+                        "Change",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.primary,
+                        modifier = Modifier.clickable(onClick = onChangeWorkout),
                     )
                 }
             }

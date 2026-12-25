@@ -58,6 +58,9 @@ data class UiSnapshot(
     val framingText: String = "",
     val fullBodyInView: Boolean = false,
     val videoFrame: Bitmap? = null,
+    /** 0..1 while a local video is being analyzed; null when idle. */
+    val analysisProgress: Float? = null,
+    val analysisComplete: Boolean = false,
 )
 
 enum class WorkoutMode { CAMERA, VIDEO, REPLAY, MOCK }
@@ -71,6 +74,7 @@ class WorkoutCoordinator(
     private val context: Context,
     private val settings: AppSettings,
     private val onUi: (UiSnapshot) -> Unit,
+    private val onAnalysisState: (Boolean) -> Unit = {},
 ) {
     val engine = WorkoutEngine(settings, source = "camera")
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -91,6 +95,8 @@ class WorkoutCoordinator(
     private var verifiedCueText: String? = null
     private var videoAnalyzer: UploadedVideoAnalyzer? = null
     private var videoFrame: Bitmap? = null
+    private var analysisProgress: Float? = null
+    private var analysisComplete = false
 
     @Volatile
     var mode: WorkoutMode = WorkoutMode.CAMERA
@@ -167,26 +173,40 @@ class WorkoutCoordinator(
         overlay = skeletonOverlay
         engine.delegateUsed = "ON-DEVICE"
         statusMessage = "Analyzing local video on-device…"
+        analysisProgress = 0f
+        analysisComplete = false
+        onAnalysisState(true)
         poseSourceFactory()?.let { source ->
             val analyzer = UploadedVideoAnalyzer(context, engine, source, settings)
             videoAnalyzer = analyzer
             analyzer.analyze(
                 uri = uri,
+                onProgress = { progress ->
+                    analysisProgress = progress
+                    publishUi()
+                },
                 onFrame = { bitmap, poseFrame, tick ->
                     videoFrame = bitmap
                     overlay?.setLandmarks(poseFrame.landmarks)
                     handleTick(tick, poseFrame)
                 },
                 onComplete = { frames ->
+                    analysisProgress = 1f
+                    analysisComplete = true
+                    onAnalysisState(false)
                     statusMessage = "Video analysis complete — $frames frames, ${engine.latencyStats.reps} reps."
                     publishUi()
                 },
                 onError = { message ->
+                    analysisProgress = null
+                    onAnalysisState(false)
                     statusMessage = message
                     publishUi()
                 },
             )
         } ?: run {
+            analysisProgress = null
+            onAnalysisState(false)
             statusMessage = "Pose model unavailable — cannot analyze video."
             publishUi()
         }
@@ -234,7 +254,12 @@ class WorkoutCoordinator(
             verifiedCueText = null
         }
         tick.cueRequest?.let { request ->
-            voiceExecutor.execute {
+            // During offline video analysis, camera/no-person cues are HUD-only:
+            // hearing "No person detected" over a silent clip is confusing.
+            val suppressVoice = mode == WorkoutMode.VIDEO &&
+                (request.cue == com.heracles.coach.core.model.CueId.NO_PERSON ||
+                    request.cue == com.heracles.coach.core.model.CueId.WRONG_CAMERA)
+            if (!suppressVoice) voiceExecutor.execute {
                 if (!engine.isCueCurrent(request)) return@execute
                 val speaker = SpeakerId(settings.sarvamVoice)
                 // Speak deterministic local cue immediately (cache-first), never block
@@ -325,6 +350,8 @@ class WorkoutCoordinator(
             framingText = FramingChecker.guidance(engine.latestFraming, settings.exercise),
             fullBodyInView = engine.latestFraming == Framing.FULL_BODY,
             videoFrame = videoFrame,
+            analysisProgress = analysisProgress,
+            analysisComplete = analysisComplete,
             droppedFrames = stats.droppedFrames + (camera?.droppedFrames?.get() ?: 0L),
             modelMissing = modelMissing,
             statusMessage = statusMessage,
@@ -342,6 +369,9 @@ class WorkoutCoordinator(
         videoAnalyzer?.cancel()
         videoAnalyzer = null
         videoFrame = null
+        analysisProgress = null
+        analysisComplete = false
+        onAnalysisState(false)
         camera?.stop()
         camera = null
         overlay?.clear()

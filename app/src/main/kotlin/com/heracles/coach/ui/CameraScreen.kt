@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -177,41 +178,74 @@ fun CameraScreen(
                     }
                 }
 
-                // Dashed body guide
-                val guideColor = if (snapshot.fullBodyInView) Color(0xFF4CAF50) else Color(0xFFB3A8E0)
-                Canvas(modifier = Modifier.size(220.dp, 320.dp).align(Alignment.Center)) {
-                    val rect = Size(size.width, size.height)
-                    drawRoundRect(
-                        color = guideColor,
-                        topLeft = Offset.Zero,
-                        size = rect,
-                        cornerRadius = CornerRadius(size.width / 2, size.width / 2),
-                        style = Stroke(width = 2.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+                // Dashed body guide (hidden while showing a decoded video frame)
+                if (snapshot.mode != "video" || snapshot.videoFrame == null) {
+                    val guideColor = if (snapshot.fullBodyInView) Color(0xFF4CAF50) else Color(0xFFB3A8E0)
+                    Canvas(modifier = Modifier.size(220.dp, 320.dp).align(Alignment.Center)) {
+                        val rect = Size(size.width, size.height)
+                        drawRoundRect(
+                            color = guideColor,
+                            topLeft = Offset.Zero,
+                            size = rect,
+                            cornerRadius = CornerRadius(size.width / 2, size.width / 2),
+                            style = Stroke(width = 2.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+                        )
+                    }
+                    Text(
+                        "Stand side-on,\nfull body in frame",
+                        color = Color(0xFFE8E0EB),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.align(Alignment.Center),
                     )
                 }
-                Text(
-                    "Stand side-on,\nfull body in frame",
-                    color = Color(0xFFE8E0EB),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.Center),
-                )
+
+                // Video analysis progress bar
+                snapshot.analysisProgress?.let { progress ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .padding(top = 52.dp, start = 16.dp, end = 16.dp)
+                            .background(Color(0xCC1D1B2E), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            "Analyzing video… ${(progress * 100).toInt()}%",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = colors.primary,
+                            trackColor = colors.outlineVariant,
+                        )
+                    }
+                }
 
                 // Bottom status banner (no-person / framing / spoken cue)
-                val bannerTitle: String?
-                val bannerBody: String?
-                if (snapshot.framingText.contains("No person", ignoreCase = true)) {
+                var bannerTitle: String? = null
+                var bannerBody: String? = null
+                if (snapshot.mode == "video") {
+                    if (snapshot.analysisComplete) {
+                        bannerTitle = "Analysis complete"
+                        bannerBody = snapshot.statusMessage
+                    } else if (snapshot.cueText.isNotBlank() && !snapshot.cueText.contains("No person", ignoreCase = true)) {
+                        bannerBody = snapshot.cueText
+                    }
+                } else if (snapshot.framingText.contains("No person", ignoreCase = true)) {
                     bannerTitle = "No person detected"
                     bannerBody = "Turn sideways to the camera and step back."
                 } else if (snapshot.cueText.isNotBlank() && !snapshot.fullBodyInView) {
-                    bannerTitle = null
                     bannerBody = snapshot.cueText
                 } else if (snapshot.statusMessage.isNotBlank()) {
-                    bannerTitle = null
                     bannerBody = snapshot.statusMessage
-                } else {
-                    bannerTitle = null
-                    bannerBody = null
+                }
+                if (bannerTitle == null && snapshot.mode == "video" && snapshot.analysisComplete) {
+                    bannerTitle = "Analysis complete"
+                    bannerBody = snapshot.statusMessage.ifBlank { "Review your reps above." }
                 }
                 if (bannerTitle != null || bannerBody != null) {
                     Column(

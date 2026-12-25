@@ -35,6 +35,7 @@ class UploadedVideoAnalyzer(
 
     fun analyze(
         uri: Uri,
+        onProgress: (Float) -> Unit = {},
         onFrame: (Bitmap, PoseFrame, WorkoutTick) -> Unit,
         onComplete: (Int) -> Unit,
         onError: (String) -> Unit,
@@ -43,6 +44,7 @@ class UploadedVideoAnalyzer(
         currentJob = scope.launch {
             val retriever = MediaMetadataRetriever()
             try {
+                onProgress(0f)
                 val localFile = copyToPrivateStorage(uri)
                 retriever.setDataSource(localFile.absolutePath)
                 val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
@@ -76,9 +78,11 @@ class UploadedVideoAnalyzer(
                         val tick = engine.onPoseFrame(enriched)
                         onFrame(scaled, enriched, tick)
                         count++
+                        onProgress((t.toFloat() / durationMs).coerceIn(0f, 1f))
                     }
                     t += stepMs
                 }
+                onProgress(1f)
                 onComplete(count)
             } catch (error: Exception) {
                 onError("Video analysis failed: ${error.message}")

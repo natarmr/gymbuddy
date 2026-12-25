@@ -28,7 +28,15 @@ import com.heracles.coach.data.pose.ReplayPoseSource
 import com.heracles.coach.data.settings.EncryptedPrefsStore
 import com.heracles.coach.data.settings.SettingsRepository
 
-/** ApexForm-styled Trainer Home + camera workout flow. */
+private sealed interface ActiveWorkout {
+    data object None : ActiveWorkout
+    data object Camera : ActiveWorkout
+    data class Video(val uri: Uri) : ActiveWorkout
+    data object Replay : ActiveWorkout
+    data object Mock : ActiveWorkout
+}
+
+/** Ascend — Trainer Home + camera / video / replay / mock workout flow. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,9 +59,10 @@ class MainActivity : ComponentActivity() {
         var inSettings by remember { mutableStateOf(false) }
         var cameraGranted by remember { mutableStateOf(false) }
         var activeTab by remember { mutableStateOf(HomeTab.TRAINER) }
-        var inWorkout by remember { mutableStateOf(false) }
+        var activeWorkout by remember { mutableStateOf<ActiveWorkout>(ActiveWorkout.None) }
+        var analysisInProgress by remember { mutableStateOf(false) }
+        var confirmExit by remember { mutableStateOf(false) }
         var statusText by remember { mutableStateOf<String?>(null) }
-        var selectedVideoName by remember { mutableStateOf<String?>(null) }
         var diagnosticsText by remember { mutableStateOf<String?>(null) }
         var coordinator by remember { mutableStateOf<WorkoutCoordinator?>(null) }
 
@@ -63,22 +72,21 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.RequestPermission()
         ) { granted ->
             cameraGranted = granted
-            if (granted) inWorkout = true
+            if (granted) activeWorkout = ActiveWorkout.Camera
             else statusText = "Camera permission denied — using local replay."
         }
         val pickVideoLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.GetContent()
         ) { uri: Uri? ->
             if (uri != null) {
-                selectedVideoName = runCatching {
+                val name = runCatching {
                     context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                         val idx = cursor.getColumnIndex(android.provider.MediaStore.MediaColumns.DISPLAY_NAME)
                         if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else "Selected video"
                     }
                 }.getOrNull() ?: "Selected video"
-                inWorkout = true
-                statusText = "Selected: $selectedVideoName — analyzing on-device."
-                coordinator?.startVideo(uri, overlayView)
+                statusText = "Selected: $name — analyzing on-device."
+                activeWorkout = ActiveWorkout.Video(uri)
             }
         }
 
@@ -86,7 +94,12 @@ class MainActivity : ComponentActivity() {
             .bufferedReader().use { it.readText() }
 
         DisposableEffect(settings) {
-            val c = WorkoutCoordinator(context, settings) { snapshot = it }
+            val c = WorkoutCoordinator(
+                context = context,
+                settings = settings,
+                onUi = { snapshot = it },
+                onAnalysisState = { analysisInProgress = it },
+            )
             coordinator = c
             onDispose {
                 c.close()
@@ -94,40 +107,48 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        LaunchedEffect(coordinator, inWorkout, cameraGranted) {
+        LaunchedEffect(coordinator, activeWorkout) {
             val c = coordinator ?: return@LaunchedEffect
-            if (inWorkout) {
-                if (cameraGranted) {
-                    c.startCamera(this@MainActivity, previewView, overlayView)
-                } else {
-                    c.startOffline(ReplayPoseSource.fromKneeJson(replayJson()), WorkoutMode.REPLAY, overlayView)
-                }
-            } else {
-                c.stop()
+            when (val source = activeWorkout) {
+                ActiveWorkout.None -> c.stop()
+                ActiveWorkout.Camera -> c.startCamera(this@MainActivity, previewView, overlayView)
+                is ActiveWorkout.Video -> c.startVideo(source.uri, overlayView)
+                ActiveWorkout.Replay -> c.startOffline(
+                    ReplayPoseSource.fromKneeJson(replayJson()), WorkoutMode.REPLAY, overlayView,
+                )
+                ActiveWorkout.Mock -> c.startOffline(MockPoseSource(), WorkoutMode.MOCK, overlayView)
             }
         }
 
-        if (inWorkout) {
+        if (activeWorkout != ActiveWorkout.None) {
             CameraScreen(
                 snapshot = snapshot,
                 strictness = settings.strictness,
                 previewView = previewView,
                 overlayView = overlayView,
-                onBack = { inWorkout = false },
+                onBack = {
+                    if (analysisInProgress && activeWorkout is ActiveWorkout.Video) {
+                        confirmExit = true
+                    } else {
+                        activeWorkout = ActiveWorkout.None
+                    }
+                },
                 onFlipCamera = { coordinator?.flipCamera() },
                 onRecalibrate = { coordinator?.recalibrate() },
                 onModeChange = { mode ->
-                    when (mode) {
-                        WorkoutMode.CAMERA -> if (cameraGranted) {
-                            coordinator?.startCamera(this@MainActivity, previewView, overlayView)
-                        } else {
-                            permissionLauncher.launch(Manifest.permission.CAMERA)
+                    if (analysisInProgress && activeWorkout is ActiveWorkout.Video && mode != WorkoutMode.VIDEO) {
+                        confirmExit = true
+                    } else {
+                        activeWorkout = when (mode) {
+                            WorkoutMode.CAMERA -> if (cameraGranted) ActiveWorkout.Camera else {
+                                permissionLauncher.launch(Manifest.permission.CAMERA)
+                                ActiveWorkout.None
+                            }
+                            WorkoutMode.VIDEO -> ActiveWorkout.Replay // placeholder; picker launched below
+                            WorkoutMode.REPLAY -> ActiveWorkout.Replay
+                            WorkoutMode.MOCK -> ActiveWorkout.Mock
                         }
-                        WorkoutMode.VIDEO -> pickVideoLauncher.launch("video/*")
-                        WorkoutMode.REPLAY -> coordinator?.startOffline(
-                            ReplayPoseSource.fromKneeJson(replayJson()), WorkoutMode.REPLAY, overlayView,
-                        )
-                        WorkoutMode.MOCK -> coordinator?.startOffline(MockPoseSource(), WorkoutMode.MOCK, overlayView)
+                        if (mode == WorkoutMode.VIDEO) pickVideoLauncher.launch("video/*")
                     }
                 },
                 onStrictnessChange = { level -> settings = settings.copy(strictness = level) },
@@ -151,10 +172,10 @@ class MainActivity : ComponentActivity() {
                     onTabChange = { activeTab = it },
                     onUploadTap = { pickVideoLauncher.launch("video/*") },
                     onRecordTap = {
-                        if (cameraGranted) inWorkout = true
+                        if (cameraGranted) activeWorkout = ActiveWorkout.Camera
                         else permissionLauncher.launch(Manifest.permission.CAMERA)
                     },
-                    onClearStatus = { statusText = null; selectedVideoName = null },
+                    onClearStatus = { statusText = null },
                     modifier = Modifier.fillMaxSize(),
                 )
                 HomeTab.PROGRESS -> ProgressScreen(
@@ -167,6 +188,23 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        if (confirmExit) {
+            AlertDialog(
+                onDismissRequest = { confirmExit = false },
+                title = { Text("Cancel video analysis?") },
+                text = { Text("Analysis is in progress. Leaving now will discard this run.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmExit = false
+                        activeWorkout = ActiveWorkout.None
+                        statusText = "Video analysis cancelled."
+                    }) { Text("Leave") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmExit = false }) { Text("Keep analyzing") }
+                },
+            )
+        }
         diagnosticsText?.let { text ->
             AlertDialog(
                 onDismissRequest = { diagnosticsText = null },

@@ -11,9 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,12 +59,12 @@ fun TrainerHomeScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     Box(modifier = modifier.fillMaxSize().background(colors.surface)) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             // Header: blank logo slot (40x48) + Today + formatted date (moved down)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, top = 44.dp, end = 20.dp, bottom = 16.dp),
+                    .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -137,14 +138,13 @@ fun TrainerHomeScreen(
                 )
             }
         }
-        // Bottom bar lifted off the system gesture bar
-        Spacer(Modifier.height(12.dp))
+
         BottomNavBar(
             activeTab = activeTab,
             onTabChange = onTabChange,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp),
+                .navigationBarsPadding(),
         )
     }
 }

@@ -49,7 +49,8 @@ class AndroidTtsSpeaker(
         val engine = tts ?: return
         val locale = runCatching { Locale.forLanguageTag(language) }.getOrDefault(Locale.US)
         engine.setLanguage(locale)
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cue-${System.nanoTime()}")
+        // QUEUE_ADD avoids flushing mid-phrase if two cues overlap.
+        engine.speak(text, TextToSpeech.QUEUE_ADD, null, "cue-${System.nanoTime()}")
     }
 
     override fun stop() {

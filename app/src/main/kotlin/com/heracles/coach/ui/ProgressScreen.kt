@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +36,8 @@ fun ProgressScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 76.dp, start = 20.dp, end = 20.dp, top = 24.dp),
+                .statusBarsPadding()
+                .padding(bottom = 96.dp, start = 20.dp, end = 20.dp, top = 24.dp),
         ) {
             Text("Progress", style = MaterialTheme.typography.displaySmall, color = colors.onSurface)
             Text(
@@ -73,7 +76,7 @@ fun ProgressScreen(
         BottomNavBar(
             activeTab = HomeTab.PROGRESS,
             onTabChange = onTabChange,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
         )
     }
 }

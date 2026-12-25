@@ -181,36 +181,34 @@ class WorkoutCoordinator(
 
     private fun handleTick(tick: WorkoutTick, poseFrame: PoseFrame) {
         overlay?.setLandmarks(poseFrame.landmarks)
-        // Audio requests are serialized off the camera/pose thread; generation
-        // checks ensure a late cue never interrupts the next rep's cue.
+        // Do NOT stop in-flight audio on new descent — let the current cue finish.
+        // Generation checks cancel queued-but-not-started requests only.
         if (tick.cancelPendingCue) {
             verifiedCueText = null
-            voiceExecutor.execute { voiceSpeaker.stop() }
         }
         tick.cueRequest?.let { request ->
             voiceExecutor.execute {
                 if (!engine.isCueCurrent(request)) return@execute
-                val features = engine.latestRepFeatures
-                val verification = if (settings.cloudVerificationEnabled && features != null) {
-                    cloudVerifier.verify(VerificationRequest.from(features, engine.currentVerdict))
-                } else {
-                    null
-                }
-                if (!engine.isCueCurrent(request)) return@execute
                 val speaker = SpeakerId(settings.sarvamVoice)
-                if (verification != null) {
+                // Speak deterministic local cue immediately (cache-first), never block
+                // on cloud network so TTS starts with zero stutter.
+                voiceSpeaker.speak(request.cue, settings.language, speaker)
+            }
+            // Background verification only populates HUD/cache for later cues —
+            // it never gates or retries the immediate TTS above.
+            val features = engine.latestRepFeatures
+            if (settings.cloudVerificationEnabled && features != null) {
+                voiceExecutor.execute {
+                    val verification = cloudVerifier.verify(VerificationRequest.from(features, engine.currentVerdict))
+                        ?: return@execute
                     lastVerification = verification
                     verifiedCueText = verification.correction
-                    val text = verification.correction
-                    val key = sarvamTts.cacheKey(text)
+                    val key = sarvamTts.cacheKey(verification.correction)
                     val cacheFile = File(context.filesDir, "voice-cache/${key.hashCode()}.wav")
                     if (!cacheFile.exists() && settings.sarvamMode == SarvamMode.LIVE_FALLBACK) {
-                        sarvamTts.synthesize(text, settings.language, speaker, cacheFile)
+                        sarvamTts.synthesize(verification.correction, settings.language, SpeakerId(settings.sarvamVoice), cacheFile)
                     }
-                    voiceSpeaker.speakText(text, settings.language, speaker, key)
                     publishUi()
-                } else {
-                    voiceSpeaker.speak(request.cue, settings.language, speaker)
                 }
             }
         }

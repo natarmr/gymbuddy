@@ -1,0 +1,34 @@
+# Build outputs
+.gradle/
+build/
+**/build/
+local.properties
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Android signing / secrets
+*.jks
+*.keystore
+keystore.properties
+*.env
+.env.*
+
+# Vendor / optional Path A binaries (never commit vendor weights)
+*.tflite
+*.task
+app/src/main/assets/pose/
+app/src/main/assets/voice/
+app/src/main/assets/path_a/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs / diagnostics exports
+*.jsonl
+logs/
+diagnostics/

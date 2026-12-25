@@ -1,0 +1,68 @@
+package com.heracles.coach.core.exercises
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ExerciseRegistryTest {
+    @Test
+    fun squatIsOnlyValidatedExercise() {
+        val registry = defaultRegistry
+        val squat = registry.select("squat")
+        assertEquals(ExerciseStatus.VALIDATED, squat.status)
+        assertTrue(squat.countsReps)
+        registry.list().filter { it.name != "squat" }.forEach {
+            assertEquals(ExerciseStatus.EXPERIMENTAL, it.status)
+        }
+    }
+
+    @Test
+    fun aliasesAndNormalizationWork() {
+        val registry = defaultRegistry
+        assertEquals("bicep-curl", registry.select("BICEP_CURLS").name)
+        assertEquals("bicep-curl", registry.select("bicep_curls").name)
+        assertEquals("push-up", registry.select("pushups").name)
+        assertEquals("overhead-press", registry.select("shoulder press").name)
+        assertEquals("plank", registry.select("planks").name)
+    }
+
+    @Test
+    fun unknownExerciseErrorListsSupportedStatuses() {
+        val error = assertThrows(UnknownExercise::class.java) { defaultRegistry.select("burpee") }
+        assertTrue(error.message!!.contains("squat (VALIDATED)"))
+        assertTrue(error.message!!.contains("EXPERIMENTAL"))
+    }
+
+    @Test
+    fun strictnessOverridesApplyToPhaseThresholds() {
+        val squat = defaultRegistry.select("squat")
+        assertEquals(130.0, squat.thresholds(Strictness.EASY)["down_deg"])
+        assertEquals(155.0, squat.thresholds(Strictness.EASY)["up_deg"])
+        assertEquals(125.0, squat.thresholds(Strictness.NORMAL)["down_deg"])
+        assertEquals(160.0, squat.thresholds(Strictness.NORMAL)["up_deg"])
+        assertEquals(120.0, squat.thresholds(Strictness.STRICT)["down_deg"])
+        assertEquals(165.0, squat.thresholds(Strictness.STRICT)["up_deg"])
+    }
+
+    @Test
+    fun plankDoesNotCountReps() {
+        assertFalse(defaultRegistry.select("plank").countsReps)
+        assertEquals(16.0, defaultRegistry.select("plank")
+            .thresholds(Strictness.EASY)["body_line_deviation_deg"])
+    }
+
+    @Test
+    fun duplicateRegistrationIsRejected() {
+        val registry = ExerciseRegistry(listOf(SQUAT))
+        assertThrows(IllegalArgumentException::class.java) {
+            registry.register(SQUAT.copy(aliases = listOf("air-squat")))
+        }
+    }
+
+    @Test
+    fun supportedPublicSurfaceAlwaysIncludesStatus() {
+        assertTrue(defaultRegistry.supported().all { it.containsKey("status") })
+    }
+}

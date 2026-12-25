@@ -1,0 +1,231 @@
+package com.heracles.coach.ui
+
+import android.content.Context
+import androidx.camera.view.PreviewView
+import androidx.lifecycle.LifecycleOwner
+import com.heracles.coach.core.model.FormVerdict
+import com.heracles.coach.core.model.RepPhase
+import com.heracles.coach.data.camera.CameraXSource
+import com.heracles.coach.data.pose.MediaPipePoseSource
+import com.heracles.coach.data.pose.MockPoseSource
+import com.heracles.coach.data.pose.ModelAssetManager
+import com.heracles.coach.data.pose.PoseFrame
+import com.heracles.coach.data.pose.PoseSource
+import com.heracles.coach.data.settings.AppSettings
+import com.heracles.coach.data.workout.WorkoutEngine
+import com.heracles.coach.data.workout.WorkoutTick
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.nio.ByteBuffer
+
+/** Compact HUD state: Compose only recomposes when one of these values changes. */
+data class UiSnapshot(
+    val mode: String = "camera",
+    val repCount: Int = 0,
+    val phase: RepPhase = RepPhase.STANDING,
+    val verdictText: String = "Low confidence",
+    val cueText: String = "",
+    val confidence: Float = 0f,
+    val delegate: String = "unknown",
+    val resolution: String = "640x480",
+    val poseP95Ms: Double = 0.0,
+    val fps: Double = 0.0,
+    val droppedFrames: Long = 0L,
+    val modelMissing: Boolean = false,
+    val statusMessage: String = "",
+    val diagnostics: String = "",
+)
+
+enum class WorkoutMode { CAMERA, REPLAY, MOCK }
+
+/**
+ * Owns the camera, pose session, and grading engine on Android. Keeps Compose
+ * updates coarse (rep count, phase, verdict, cue, diagnostics) while the GL
+ * overlay is updated directly on each pose frame.
+ */
+class WorkoutCoordinator(
+    private val context: Context,
+    private val settings: AppSettings,
+    private val onUi: (UiSnapshot) -> Unit,
+) {
+    val engine = WorkoutEngine(settings, source = "camera")
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private var camera: CameraXSource? = null
+    private var replayJob: Job? = null
+    private var overlay: SkeletonOverlayView? = null
+    private var lastUi: UiSnapshot? = null
+    private var slowFrames = 0
+    private var degraded = false
+    private var modelInfo: String = ""
+
+    @Volatile
+    var mode: WorkoutMode = WorkoutMode.CAMERA
+        private set
+
+    @Volatile
+    var statusMessage: String = ""
+        private set
+
+    @Volatile
+    var modelMissing: Boolean = false
+        private set
+
+    fun startCamera(
+        lifecycleOwner: LifecycleOwner,
+        previewView: PreviewView,
+        skeletonOverlay: SkeletonOverlayView,
+    ) {
+        stop()
+        mode = WorkoutMode.CAMERA
+        overlay = skeletonOverlay
+        val prepared = try {
+            ModelAssetManager.prepareModel(context)
+        } catch (e: Exception) {
+            statusMessage = "Model check failed: ${e.message}"
+            null
+        }
+        modelMissing = prepared == null
+        val poseSource: PoseSource = if (prepared != null) {
+            val (file, info) = prepared
+            modelInfo = "${info.filename} · ${info.bytes} bytes · ${info.sha256.take(12)}…"
+            try {
+                MediaPipePoseSource(context, file, settings) { engine.delegateUsed = it }
+            } catch (e: Exception) {
+                statusMessage = "Pose init failed: ${e.message}"
+                modelMissing = true
+                MockPoseSource()
+            }
+        } else {
+            statusMessage = "Pose model missing. Add assets/pose/pose_landmarker_lite.task (see tools/fetch_pose_model.py) or use Replay."
+            MockPoseSource()
+        }
+        poseSource.warmUp()
+
+        val cameraSource = CameraXSource(context, onFrame = { frame ->
+            val started = System.currentTimeMillis()
+            val poseFrame = poseSource.estimatePose(
+                frame.buffer,
+                frame.width,
+                frame.height,
+                frame.rotationDegrees,
+                frame.timestampMs,
+            )
+            val latencyMs = (System.currentTimeMillis() - started).toDouble()
+            val enriched = poseFrame.copy(
+                latencyMs = latencyMs,
+                frameAgeMs = (System.currentTimeMillis() - frame.capturedAtMs).coerceAtLeast(0L),
+            )
+            handleTick(engine.onPoseFrame(enriched), enriched)
+            maybeDegradeResolution()
+        }, onError = { message ->
+            statusMessage = message
+            publishUi()
+        })
+        camera = cameraSource
+        cameraSource.start(lifecycleOwner, previewView)
+        publishUi()
+    }
+
+    /** Runs an offline pose source at 30 fps for UI development / fixture replay. */
+    fun startOffline(
+        source: PoseSource,
+        replayMode: WorkoutMode,
+        skeletonOverlay: SkeletonOverlayView? = null,
+    ) {
+        stop()
+        mode = replayMode
+        overlay = skeletonOverlay
+        engine.delegateUsed = "REPLAY"
+        source.warmUp()
+        replayJob = scope.launch {
+            var frameIndex = 0L
+            while (true) {
+                val now = System.currentTimeMillis()
+                val poseFrame = source.estimatePose(ByteBuffer.allocate(0), 640, 480, 0, now)
+                val tick = engine.onPoseFrame(poseFrame)
+                handleTick(tick, poseFrame)
+                frameIndex++
+                delay(33L)
+            }
+        }
+        publishUi()
+    }
+
+    private fun handleTick(tick: WorkoutTick, poseFrame: PoseFrame) {
+        overlay?.setLandmarks(poseFrame.landmarks)
+        publishUi()
+    }
+
+    private fun maybeDegradeResolution() {
+        if (degraded || mode != WorkoutMode.CAMERA) return
+        val stats = engine.latencyStats.poseStats()
+        if (stats.count >= 30 && stats.p95 > 33.0) {
+            slowFrames++
+            if (slowFrames >= 30) {
+                camera?.setAnalysisResolution(480, 360)
+                engine.analysisResolution = "480x360"
+                degraded = true
+                statusMessage = "Pose p95 > 33 ms — analysis reduced to 480x360"
+                publishUi()
+            }
+        } else {
+            slowFrames = 0
+        }
+    }
+
+    fun recalibrate() = engine.recalibrate()
+
+    fun diagnosticJson(): String {
+        engine.diagnosticLog.logSnapshot(engine.diagnosticSnapshot(android.os.Build.MODEL, android.os.Build.VERSION.RELEASE))
+        return engine.diagnosticLog.toJsonL()
+    }
+
+    fun publishUi() {
+        val stats = engine.latencyStats
+        val verdictText = when (engine.currentVerdict) {
+            FormVerdict.Correct -> "Correct"
+            is FormVerdict.Wrong -> "Wrong"
+            FormVerdict.LowConfidence -> "Low confidence"
+        }
+        val snapshot = UiSnapshot(
+            mode = mode.name.lowercase(),
+            repCount = stats.reps,
+            phase = engine.phase,
+            verdictText = verdictText,
+            cueText = engine.latestCueText,
+            confidence = engine.latestConfidence,
+            delegate = engine.delegateUsed,
+            resolution = engine.analysisResolution,
+            poseP95Ms = stats.poseP95Ms,
+            fps = camera?.fps ?: 30.0,
+            droppedFrames = stats.droppedFrames + (camera?.droppedFrames?.get() ?: 0L),
+            modelMissing = modelMissing,
+            statusMessage = statusMessage,
+            diagnostics = modelInfo,
+        )
+        if (snapshot != lastUi) {
+            lastUi = snapshot
+            onUi(snapshot)
+        }
+    }
+
+    fun stop() {
+        replayJob?.cancel()
+        replayJob = null
+        camera?.stop()
+        camera = null
+        overlay?.clear()
+        overlay = null
+        slowFrames = 0
+    }
+
+    fun close() {
+        stop()
+        scope.cancel()
+    }
+}

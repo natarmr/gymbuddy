@@ -4,8 +4,9 @@ Native Android workout form coach from `HERACLES_ANDROID_PLAN.md`: camera-only, 
 
 ## Status
 
-- **Phase 1 (in progress):** standalone Gradle/Android project, pure Kotlin domain port from Heracles, JVM unit tests including the `video1_knees.json` replay fixture, redacted diagnostics, and minimal Compose foundation screen.
-- Phase 2 (CameraX + PoseLandmarker + OpenGL overlay), Phase 3 (grading engine wiring), Phase 4 (Sarvam cached voice), and Phase 5 (device benchmarking/release) follow in this repository.
+- **Phase 1 (done):** standalone Gradle/Android project, pure Kotlin domain port from Heracles, JVM unit tests including the `video1_knees.json` replay fixture, redacted diagnostics, and minimal Compose foundation screen.
+- **Phase 2 (done):** CameraX keep-latest pipeline, MediaPipe PoseLandmarker Lite with delegate ladder + SHA-256 model verification, dynamic resolution, OpenGL skeleton overlay, mock/replay pose sources, pure `WorkoutEngine` orchestrator, and functional Compose HUD (styling pending UI references).
+- Phase 3 (live grading tuning), Phase 4 (Sarvam cached voice), and Phase 5 (device benchmarking/release) follow in this repository.
 
 ## Constraints
 
@@ -42,9 +43,17 @@ app/src/main/kotlin/com/heracles/coach/
   data/settings/    AppSettings.kt, KeyValueStore.kt
   data/metrics/     LatencyStats.kt, DiagnosticLog.kt
   data/voice/       VoiceSpeaker.kt
-  ui/               MainActivity.kt, WorkoutsScreen.kt
+  data/camera/      CameraXSource.kt, YuvToRgbaConverter.kt
+  data/pose/        PoseFrame.kt, PoseSource.kt, MediaPipePoseSource.kt,
+                    ModelAssetManager.kt, MockPoseSource.kt, ReplayPoseSource.kt,
+                    SyntheticPoseFactory.kt, PoseConnections.kt
+  data/workout/     WorkoutEngine.kt
+  ui/               MainActivity.kt, CameraScreen.kt, WorkoutsScreen.kt,
+                    SkeletonOverlayView.kt, WorkoutCoordinator.kt
+app/src/main/assets/fixtures/  video1_knees.json (replay)
 app/src/test/       JVM unit tests + fixtures/video1_knees.json
 docs/               Working copy of HERACLES_ANDROID_PLAN.md, phase notes
+tools/              fetch_pose_model.py (dev-only model + SHA-256 manifest)
 ```
 
 ## Licensing / attribution

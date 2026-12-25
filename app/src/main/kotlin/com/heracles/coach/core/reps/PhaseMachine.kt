@@ -14,6 +14,10 @@ data class FrameAssessment(
     val leanConsecutiveFrames: Int,
     val lowConfidenceFrames: Int,
     val repEvent: RepEvent? = null,
+    /** Peak torso lean observed during the just-completed rep (not the final standing frame). */
+    val repPeakLeanDeg: Double? = null,
+    /** Longest consecutive over-threshold lean streak during the just-completed rep. */
+    val repMaxLeanConsecutiveFrames: Int = 0,
 )
 
 /**
@@ -63,6 +67,8 @@ class PhaseMachine(
     private var standingSinceS: Double? = null
     private var bottomSinceS: Double? = null
     private var lastAngle: Double? = null
+    private var peakLeanDeg: Double? = null
+    private var maxLeanConsecutive = 0
 
     fun update(
         kneeAngleDeg: Double,
@@ -124,7 +130,18 @@ class PhaseMachine(
         } else {
             0
         }
+        if (leaningInRep && torsoLeanDeg != null) {
+            peakLeanDeg = maxOf(peakLeanDeg ?: Double.NEGATIVE_INFINITY, torsoLeanDeg)
+            maxLeanConsecutive = maxOf(maxLeanConsecutive, leanConsecutiveFrames)
+        }
         lastAngle = kneeAngleDeg
+
+        val repPeakLean = peakLeanDeg
+        val repMaxLeanStreak = maxLeanConsecutive
+        if (event != null) {
+            peakLeanDeg = null
+            maxLeanConsecutive = 0
+        }
 
         return FrameAssessment(
             phase = phase,
@@ -133,6 +150,8 @@ class PhaseMachine(
             leanConsecutiveFrames = leanConsecutiveFrames,
             lowConfidenceFrames = 0,
             repEvent = event,
+            repPeakLeanDeg = repPeakLean,
+            repMaxLeanConsecutiveFrames = repMaxLeanStreak,
         )
     }
 
@@ -151,6 +170,8 @@ class PhaseMachine(
         lowConfidenceFrames = 0
         bottomSinceS = null
         lastAngle = null
+        peakLeanDeg = null
+        maxLeanConsecutive = 0
         recalibrate()
     }
 }

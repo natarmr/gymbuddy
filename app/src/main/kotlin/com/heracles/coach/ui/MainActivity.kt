@@ -1,6 +1,7 @@
 package com.heracles.coach.ui
 
 import android.Manifest
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
         var activeTab by remember { mutableStateOf(HomeTab.TRAINER) }
         var inWorkout by remember { mutableStateOf(false) }
         var statusText by remember { mutableStateOf<String?>(null) }
+        var selectedVideoName by remember { mutableStateOf<String?>(null) }
         var diagnosticsText by remember { mutableStateOf<String?>(null) }
         var coordinator by remember { mutableStateOf<WorkoutCoordinator?>(null) }
 
@@ -63,6 +65,21 @@ class MainActivity : ComponentActivity() {
             cameraGranted = granted
             if (granted) inWorkout = true
             else statusText = "Camera permission denied — using local replay."
+        }
+        val pickVideoLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.GetContent()
+        ) { uri: Uri? ->
+            if (uri != null) {
+                selectedVideoName = runCatching {
+                    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                        val idx = cursor.getColumnIndex(android.provider.MediaStore.MediaColumns.DISPLAY_NAME)
+                        if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else "Selected video"
+                    }
+                }.getOrNull() ?: "Selected video"
+                inWorkout = true
+                statusText = "Selected: $selectedVideoName — analyzing on-device."
+                coordinator?.startVideo(uri, overlayView)
+            }
         }
 
         fun replayJson(): String = context.assets.open("fixtures/video1_knees.json")
@@ -106,6 +123,7 @@ class MainActivity : ComponentActivity() {
                         } else {
                             permissionLauncher.launch(Manifest.permission.CAMERA)
                         }
+                        WorkoutMode.VIDEO -> pickVideoLauncher.launch("video/*")
                         WorkoutMode.REPLAY -> coordinator?.startOffline(
                             ReplayPoseSource.fromKneeJson(replayJson()), WorkoutMode.REPLAY, overlayView,
                         )
@@ -131,18 +149,12 @@ class MainActivity : ComponentActivity() {
                     activeTab = activeTab,
                     statusText = statusText,
                     onTabChange = { activeTab = it },
-                    onUploadTap = {
-                        statusText = "Camera-only in v1 — running local replay instead."
-                        inWorkout = true
-                        coordinator?.startOffline(
-                            ReplayPoseSource.fromKneeJson(replayJson()), WorkoutMode.REPLAY, overlayView,
-                        )
-                    },
+                    onUploadTap = { pickVideoLauncher.launch("video/*") },
                     onRecordTap = {
                         if (cameraGranted) inWorkout = true
                         else permissionLauncher.launch(Manifest.permission.CAMERA)
                     },
-                    onClearStatus = { statusText = null },
+                    onClearStatus = { statusText = null; selectedVideoName = null },
                     modifier = Modifier.fillMaxSize(),
                 )
                 HomeTab.PROGRESS -> ProgressScreen(

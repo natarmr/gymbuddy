@@ -38,6 +38,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import android.graphics.Bitmap
+import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.camera.view.PreviewView
 import com.heracles.coach.R
@@ -102,6 +105,7 @@ fun CameraScreen(
             ModeSegmented(
                 modes = listOf(
                     "Camera" to (snapshot.mode == "camera"),
+                    "Video" to (snapshot.mode == "video"),
                     "Replay" to (snapshot.mode == "replay"),
                     "Mock" to (snapshot.mode == "mock"),
                 ),
@@ -109,6 +113,7 @@ fun CameraScreen(
                     onModeChange(
                         when (label) {
                             "Camera" -> WorkoutMode.CAMERA
+                            "Video" -> WorkoutMode.VIDEO
                             "Replay" -> WorkoutMode.REPLAY
                             else -> WorkoutMode.MOCK
                         }
@@ -126,7 +131,23 @@ fun CameraScreen(
                     .clip(RoundedCornerShape(24.dp))
                     .background(Color(0xFF1D1B2E)),
             ) {
-                AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+                if (snapshot.mode == "video") {
+                    AndroidView(
+                        factory = { ctx ->
+                            ImageView(ctx).apply {
+                                scaleType = ImageView.ScaleType.CENTER_CROP
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                )
+                            }
+                        },
+                        update = { view -> snapshot.videoFrame?.let(view::setImageBitmap) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+                }
                 AndroidView(factory = { overlayView }, modifier = Modifier.fillMaxSize())
 
                 // Top labels inside preview

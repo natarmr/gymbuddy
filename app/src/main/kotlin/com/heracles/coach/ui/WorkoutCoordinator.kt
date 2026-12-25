@@ -1,11 +1,14 @@
 package com.heracles.coach.ui
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 import com.heracles.coach.core.model.FormVerdict
 import com.heracles.coach.core.model.RepPhase
 import com.heracles.coach.data.camera.CameraXSource
+import com.heracles.coach.data.camera.UploadedVideoAnalyzer
 import com.heracles.coach.data.cloud.SarvamCloudVerifier
 import com.heracles.coach.data.cloud.VerificationRequest
 import com.heracles.coach.data.cloud.VerificationResult
@@ -54,9 +57,10 @@ data class UiSnapshot(
     val isFrontCamera: Boolean = false,
     val framingText: String = "",
     val fullBodyInView: Boolean = false,
+    val videoFrame: Bitmap? = null,
 )
 
-enum class WorkoutMode { CAMERA, REPLAY, MOCK }
+enum class WorkoutMode { CAMERA, VIDEO, REPLAY, MOCK }
 
 /**
  * Owns the camera, pose session, and grading engine on Android. Keeps Compose
@@ -85,6 +89,8 @@ class WorkoutCoordinator(
     private val sarvamTts = SarvamTtsClient(settings)
     private var lastVerification: VerificationResult? = null
     private var verifiedCueText: String? = null
+    private var videoAnalyzer: UploadedVideoAnalyzer? = null
+    private var videoFrame: Bitmap? = null
 
     @Volatile
     var mode: WorkoutMode = WorkoutMode.CAMERA
@@ -152,6 +158,47 @@ class WorkoutCoordinator(
         camera = cameraSource
         cameraSource.start(lifecycleOwner, previewView)
         publishUi()
+    }
+
+    /** Analyzes a user-picked local video entirely on-device. */
+    fun startVideo(uri: Uri, skeletonOverlay: SkeletonOverlayView) {
+        stop()
+        mode = WorkoutMode.VIDEO
+        overlay = skeletonOverlay
+        engine.delegateUsed = "ON-DEVICE"
+        statusMessage = "Analyzing local video on-device…"
+        poseSourceFactory()?.let { source ->
+            val analyzer = UploadedVideoAnalyzer(context, engine, source, settings)
+            videoAnalyzer = analyzer
+            analyzer.analyze(
+                uri = uri,
+                onFrame = { bitmap, poseFrame, tick ->
+                    videoFrame = bitmap
+                    overlay?.setLandmarks(poseFrame.landmarks)
+                    handleTick(tick, poseFrame)
+                },
+                onComplete = { frames ->
+                    statusMessage = "Video analysis complete — $frames frames, ${engine.latencyStats.reps} reps."
+                    publishUi()
+                },
+                onError = { message ->
+                    statusMessage = message
+                    publishUi()
+                },
+            )
+        } ?: run {
+            statusMessage = "Pose model unavailable — cannot analyze video."
+            publishUi()
+        }
+        publishUi()
+    }
+
+    private fun poseSourceFactory(): PoseSource? {
+        val prepared = try { ModelAssetManager.prepareModel(context) } catch (_: Exception) { null }
+        return prepared?.let { (file, _) ->
+            try { MediaPipePoseSource(context, file, settings) { engine.delegateUsed = it } }
+            catch (_: Exception) { null }
+        }
     }
 
     /** Runs an offline pose source at 30 fps for UI development / fixture replay. */
@@ -277,6 +324,7 @@ class WorkoutCoordinator(
             isFrontCamera = camera?.isFrontCamera ?: false,
             framingText = FramingChecker.guidance(engine.latestFraming, settings.exercise),
             fullBodyInView = engine.latestFraming == Framing.FULL_BODY,
+            videoFrame = videoFrame,
             droppedFrames = stats.droppedFrames + (camera?.droppedFrames?.get() ?: 0L),
             modelMissing = modelMissing,
             statusMessage = statusMessage,
@@ -291,6 +339,9 @@ class WorkoutCoordinator(
     fun stop() {
         replayJob?.cancel()
         replayJob = null
+        videoAnalyzer?.cancel()
+        videoAnalyzer = null
+        videoFrame = null
         camera?.stop()
         camera = null
         overlay?.clear()

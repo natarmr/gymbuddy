@@ -20,7 +20,7 @@ class AppSettingsTest {
         val settings = AppSettings()
         val key = settings.voiceCacheKey("  Correct. Push through your heels. ")
         assertEquals(
-            "bulbul:v4-pro|default|en-IN|22050|1.15|correct. push through your heels.",
+            "bulbul:v4-pro|default|en-IN|22050|1.35|correct. push through your heels.",
             key,
         )
         assertFalse(key.contains("sk-"))

@@ -17,10 +17,10 @@ class AndroidTtsSpeaker(
     private var pending: Pair<String, String>? = null
     private var requestStartedMs = 0L
     @Volatile
-    private var speechRate: Float = 1.15f
+    private var speechRate: Float = 1.35f
 
     fun setSpeechRate(rate: Float) {
-        speechRate = rate.coerceIn(0.8f, 1.6f)
+        speechRate = rate.coerceIn(0.8f, 1.8f)
         tts?.setSpeechRate(speechRate)
     }
 

@@ -44,7 +44,7 @@ fun SettingsScreen(
     var endpoint by remember { mutableStateOf(BuildConfig.SARVAM_VERIFIER_ENDPOINT) }
     var model by remember { mutableStateOf(BuildConfig.SARVAM_VERIFIER_MODEL) }
     var enabled by remember { mutableStateOf(true) }
-    var pace by remember { mutableStateOf("1.15") }
+    var pace by remember { mutableStateOf("1.35") }
     var successVoiceTag by remember { mutableStateOf("") }
     var correctionVoiceTag by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
@@ -106,7 +106,7 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = pace,
                 onValueChange = { pace = it; saved = false },
-                label = { Text("Speech pace (1.15 recommended for workouts)") },
+                label = { Text("Speech pace (1.35 recommended for workouts)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -134,7 +134,7 @@ fun SettingsScreen(
                             cloudVerifierEndpoint = endpoint,
                             cloudVerifierModel = model,
                             sarvamMode = SarvamMode.LIVE_FALLBACK,
-                            speechPace = pace.toDoubleOrNull()?.coerceIn(0.8, 1.5) ?: 1.15,
+                            speechPace = pace.toDoubleOrNull()?.coerceIn(0.8, 1.6) ?: 1.35,
                             successVoiceTag = successVoiceTag,
                             correctionVoiceTag = correctionVoiceTag,
                         )

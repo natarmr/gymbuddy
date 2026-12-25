@@ -17,7 +17,7 @@ class SettingsRepository(private val store: KeyValueStore) {
             sarvamModel = runCatching { SarvamModel.valueOf(store.getString("sarvam_model", "BULBUL_V4_PRO")) }
                 .getOrDefault(SarvamModel.BULBUL_V4_PRO),
             sarvamVoice = store.getString("sarvam_voice", ""),
-            speechPace = store.getFloat("speech_pace", 1.15f).toDouble(),
+            speechPace = store.getFloat("speech_pace", 1.35f).toDouble(),
             successVoiceTag = store.getString("success_voice_tag", ""),
             correctionVoiceTag = store.getString("correction_voice_tag", ""),
             cloudVerificationEnabled = store.getBoolean("cloud_verification_enabled", true),

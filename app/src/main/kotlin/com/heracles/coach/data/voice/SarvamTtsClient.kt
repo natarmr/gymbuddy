@@ -16,7 +16,7 @@ private data class TtsRequest(
     val model: String,
     val language_code: String,
     val speaker: String? = null,
-    val pace: Double = 1.15,
+    val pace: Double = 1.35,
     val temperature: Double = 0.6,
     val speech_sample_rate: Int = 22050,
     val output_audio_codec: String = "wav",

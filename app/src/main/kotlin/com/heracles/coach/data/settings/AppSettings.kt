@@ -31,9 +31,9 @@ data class AppSettings(
     val sarvamModel: SarvamModel = SarvamModel.BULBUL_V4_PRO,
     val sarvamVoice: String = "",
     val sarvamSampleRate: Int = 22050,
-    val minPoseDetectionConfidence: Float = 0.5f,
-    val minPosePresenceConfidence: Float = 0.5f,
-    val minTrackingConfidence: Float = 0.5f,
+    val minPoseDetectionConfidence: Float = 0.4f,
+    val minPosePresenceConfidence: Float = 0.4f,
+    val minTrackingConfidence: Float = 0.4f,
     val goodRepCueInterval: Int = 3,
     val cueCooldownMs: Long = 1500L,
     /** Optional post-local structured-JSON verification; never gates the hot loop. */

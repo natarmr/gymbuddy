@@ -1,5 +1,6 @@
 package com.heracles.coach.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,6 +85,35 @@ fun CameraScreen(
             ) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
                 AndroidView(factory = { overlayView }, modifier = Modifier.fillMaxSize())
+                // Framing guide: corner brackets showing where the full body should fit.
+                val guideColor = if (snapshot.fullBodyInView) Color(0xFF4CAF50) else Color(0xFFBBDEFB)
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val arm = 28.dp.toPx()
+                    val sw = 3.dp.toPx()
+                    val w = size.width
+                    val h = size.height
+                    val insetX = w * 0.12f
+                    val insetY = h * 0.10f
+                    fun offset(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
+                    drawLine(guideColor, offset(insetX, insetY), offset(insetX + arm, insetY), sw)
+                    drawLine(guideColor, offset(insetX, insetY), offset(insetX, insetY + arm), sw)
+                    drawLine(guideColor, offset(w - insetX - arm, insetY), offset(w - insetX, insetY), sw)
+                    drawLine(guideColor, offset(w - insetX, insetY), offset(w - insetX, insetY + arm), sw)
+                    drawLine(guideColor, offset(insetX, h - insetY - arm), offset(insetX, h - insetY), sw)
+                    drawLine(guideColor, offset(insetX, h - insetY), offset(insetX + arm, h - insetY), sw)
+                    drawLine(guideColor, offset(w - insetX - arm, h - insetY), offset(w - insetX, h - insetY), sw)
+                    drawLine(guideColor, offset(w - insetX, h - insetY - arm), offset(w - insetX, h - insetY), sw)
+                }
+                Text(
+                    snapshot.framingText,
+                    color = if (snapshot.fullBodyInView) Color(0xFFA5D6A7) else Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 12.dp)
+                        .background(Color(0x99000000), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopStart)

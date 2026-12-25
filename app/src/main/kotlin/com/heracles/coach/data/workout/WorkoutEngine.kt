@@ -21,6 +21,8 @@ import com.heracles.coach.core.reps.PhaseMachine
 import com.heracles.coach.data.metrics.DiagnosticLog
 import com.heracles.coach.data.metrics.DiagnosticSnapshot
 import com.heracles.coach.data.metrics.LatencyStats
+import com.heracles.coach.data.pose.Framing
+import com.heracles.coach.data.pose.FramingChecker
 import com.heracles.coach.data.pose.PoseFrame
 import com.heracles.coach.data.settings.AppSettings
 import com.heracles.coach.data.voice.VoiceSource
@@ -74,6 +76,8 @@ class WorkoutEngine(
         private set
     var latestConfidence: Float = 0f
         private set
+    var latestFraming: Framing = Framing.NO_PERSON
+        private set
     var latestRepFeatures: RepFeatures? = null
         private set
     val cueGeneration: Long get() = cueScheduler.currentGeneration()
@@ -93,7 +97,10 @@ class WorkoutEngine(
         latencyStats.recordPoseMs(frame.latencyMs)
         latencyStats.recordFrameAgeMs(frame.frameAgeMs)
         val now = clockMs()
-        val noPerson = !frame.hasPerson
+        val framing = FramingChecker.check(frame)
+        val noPerson = framing == Framing.NO_PERSON
+        val partialBody = framing == Framing.PARTIAL_BODY
+        latestFraming = framing
         val confidence = if (noPerson) 0f else frame.confidence
         latestConfidence = confidence
         val angles = if (noPerson) emptyMap() else jointAngles(frame.landmarks)
@@ -183,14 +190,16 @@ class WorkoutEngine(
             cueDecision = cueRequest?.let { CueDecision(it.cue, "low_confidence") }
         }
 
-        val cueJustIssued = cueRequest != null
-        if (cueJustIssued) {
+        val cueJustIssued = cueRequest != null && cueRequest!!.cue != com.heracles.coach.core.model.CueId.NO_PERSON
+        if (cueRequest != null) {
             lastCueText = cueRequest!!.text
             lastCueShownAtMs = now
         }
         val cueVisible = now - lastCueShownAtMs <= 2500L
         val cueState = if (cueJustIssued) "final" else "idle"
-        val cueText = if (cueVisible) lastCueText else ""
+        // Partial body: HUD-only framing guidance, never the contradictory "No person" TTS.
+        val cueText = if (partialBody) FramingChecker.guidance(framing)
+        else if (cueVisible) lastCueText else ""
         latestCueText = cueText
 
         val poseStats = latencyStats.poseStats()

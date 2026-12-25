@@ -9,6 +9,8 @@ import com.heracles.coach.data.camera.CameraXSource
 import com.heracles.coach.data.cloud.SarvamCloudVerifier
 import com.heracles.coach.data.cloud.VerificationRequest
 import com.heracles.coach.data.cloud.VerificationResult
+import com.heracles.coach.data.pose.Framing
+import com.heracles.coach.data.pose.FramingChecker
 import com.heracles.coach.data.pose.MediaPipePoseSource
 import com.heracles.coach.data.pose.MockPoseSource
 import com.heracles.coach.data.pose.ModelAssetManager
@@ -50,6 +52,8 @@ data class UiSnapshot(
     val statusMessage: String = "",
     val diagnostics: String = "",
     val isFrontCamera: Boolean = false,
+    val framingText: String = "",
+    val fullBodyInView: Boolean = false,
 )
 
 enum class WorkoutMode { CAMERA, REPLAY, MOCK }
@@ -273,6 +277,8 @@ class WorkoutCoordinator(
             poseP95Ms = stats.poseP95Ms,
             fps = camera?.fps ?: 30.0,
             isFrontCamera = camera?.isFrontCamera ?: false,
+            framingText = FramingChecker.guidance(engine.latestFraming),
+            fullBodyInView = engine.latestFraming == Framing.FULL_BODY,
             droppedFrames = stats.droppedFrames + (camera?.droppedFrames?.get() ?: 0L),
             modelMissing = modelMissing,
             statusMessage = statusMessage,

@@ -1,0 +1,268 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trainer Home — ApexForm</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#9A630A',
+        'light-primary': '#544171',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#6D598A',
+        'light-on-primary-container': '#EAD7FF',
+        'light-secondary': '#645A70',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EBDDF7',
+        'light-on-secondary-container': '#6A6076',
+        'light-tertiary': '#636121',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#B1AE66',
+        'light-on-tertiary-container': '#434103',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FEF8FC',
+        'light-on-background': '#1D1B1E',
+        'light-surface': '#FEF8FC',
+        'light-surface-dim': '#DED8DD',
+        'light-surface-bright': '#FEF8FC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8F2F7',
+        'light-surface-container': '#F2ECF1',
+        'light-surface-container-high': '#ECE6EB',
+        'light-surface-container-highest': '#E7E1E5',
+        'light-on-surface': '#1D1B1E',
+        'light-surface-variant': '#E8E0EB',
+        'light-on-surface-variant': '#4A454E',
+        'light-outline': '#7B757F',
+        'light-outline-variant': '#CBC4CF',
+        'light-inverse-surface': '#322F33',
+        'light-inverse-on-surface': '#F5EFF4',
+        'light-inverse-primary': '#D4BCF4',
+        'dark-primary': '#D4BCF4',
+        'dark-on-primary': '#392755',
+        'dark-primary-container': '#6D598A',
+        'dark-on-primary-container': '#EAD7FF',
+        'dark-secondary': '#CEC2DA',
+        'dark-on-secondary': '#352D40',
+        'dark-secondary-container': '#51485C',
+        'dark-on-secondary-container': '#C3B7CF',
+        'dark-tertiary': '#CDCA7F',
+        'dark-on-tertiary': '#333200',
+        'dark-tertiary-container': '#B1AE66',
+        'dark-on-tertiary-container': '#434103',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#141316',
+        'dark-on-background': '#E7E1E5',
+        'dark-surface': '#141316',
+        'dark-surface-dim': '#141316',
+        'dark-surface-bright': '#3B383C',
+        'dark-surface-container-lowest': '#0F0E11',
+        'dark-surface-container-low': '#1D1B1E',
+        'dark-surface-container': '#211F22',
+        'dark-surface-container-high': '#2B292D',
+        'dark-surface-container-highest': '#363438',
+        'dark-on-surface': '#E7E1E5',
+        'dark-surface-variant': '#4A454E',
+        'dark-on-surface-variant': '#CBC4CF',
+        'dark-outline': '#958E99',
+        'dark-outline-variant': '#4A454E',
+        'dark-inverse-surface': '#E7E1E5',
+        'dark-inverse-on-surface': '#322F33',
+        'dark-inverse-primary': '#695586',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'page-margin': '20px',
+        'section': '40px',
+      },
+      fontFamily: {
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Mulish"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto flex flex-col bg-light-surface pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Header: Logo + Today + Date -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md flex items-center gap-gutter-md">
+      <!-- Brand Monogram 'A' -->
+      <div class="w-10 h-12 flex items-center justify-center shrink-0" aria-label="ApexForm logo">
+        <svg viewBox="0 0 40 48" class="w-9 h-11 text-light-on-surface" fill="currentColor" aria-hidden="true">
+          <path d="M20 3L6 43H13.5L16.5 34H23.5L26.5 43H34L20 3ZM18.2 28.5L20 22.8L21.8 28.5H18.2Z"></path>
+          <path d="M20 23.5L17.5 27L20 30.5L22.5 27L20 23.5Z"></path>
+          <rect x="4" y="42" width="11" height="2" rx="1"></rect>
+          <rect x="25" y="42" width="11" height="2" rx="1"></rect>
+        </svg>
+      </div>
+
+      <div class="flex flex-col">
+        <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Today</h1>
+        <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant tabular-nums">Fri, Dec 25</p>
+      </div>
+    </header>
+
+    <!-- Main Content: Two Action Boxes (Upload & Camera) -->
+    <main class="flex-1 px-page-margin pt-gutter-lg flex flex-col justify-center">
+      <div class="grid grid-cols-1 gap-gutter-lg">
+
+        <!-- Box 1: Upload Video -->
+        <label for="video-upload-input" role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="w-full min-h-[210px] rounded-lg bg-light-surface-container-low border-2 border-dashed border-light-outline-variant p-gutter-lg flex flex-col items-center justify-center text-center gap-gutter-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface-container hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary cursor-pointer">
+          <span class="material-symbols-outlined text-[42px] text-light-on-surface-variant" aria-hidden="true">upload</span>
+          <header class="flex flex-col items-center gap-gutter-xs">
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Upload video</h2>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Choose a file or drag it here.
+            </p>
+          </header>
+          <input id="video-upload-input" type="file" accept="video/*" class="sr-only">
+        </label>
+
+        <!-- Box 2: Camera Capture -->
+        <label for="camera-capture-input" role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="w-full min-h-[210px] rounded-lg bg-light-surface-container-low border-2 border-dashed border-light-outline-variant p-gutter-lg flex flex-col items-center justify-center text-center gap-gutter-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface-container hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary cursor-pointer">
+          <span class="material-symbols-outlined text-[42px] text-light-on-surface-variant" aria-hidden="true">photo_camera</span>
+          <header class="flex flex-col items-center gap-gutter-xs">
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Record form</h2>
+            <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">
+              Open camera to film your set.
+            </p>
+          </header>
+          <input id="camera-capture-input" type="file" accept="video/*" capture="environment" class="sr-only">
+        </label>
+
+      </div>
+
+      <!-- Subtle selection feedback banner (hidden until user picks a file) -->
+      <div id="selection-status" hidden class="mt-gutter-md rounded-md bg-light-secondary-container px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+        <span id="selection-filename" class="font-body text-body-sm text-light-on-secondary-container truncate" data-design-text-token="body-sm"></span>
+        <button type="button" id="clear-selection" class="font-label text-label-md text-light-primary shrink-0">
+          <span data-design-text-token="label-md">Clear</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- Bottom Navigation: Two Tabs (Trainer & Progress) -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 inset-x-0 z-20 max-w-md mx-auto bg-light-surface-container-low border-t border-light-outline-variant">
+      <div data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon">
+        <div role="tablist" aria-label="Bottom navigation" class="grid grid-cols-2 py-gutter-sm px-gutter-md">
+          <button role="tab" id="tab-trainer" aria-selected="true" tabindex="0" class="flex flex-col items-center justify-center gap-gutter-xs focus-visible:outline-none">
+            <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-light-on-surface">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">fitness_center</span>
+            </span>
+            <span class="font-label text-label-md text-accent" data-design-text-token="label-md">Trainer</span>
+          </button>
+
+          <button role="tab" id="tab-progress" aria-selected="false" tabindex="-1" class="flex flex-col items-center justify-center gap-gutter-xs focus-visible:outline-none">
+            <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">monitoring</span>
+            </span>
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Progress</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      const uploadInput = document.getElementById('video-upload-input');
+      const cameraInput = document.getElementById('camera-capture-input');
+      const statusBox = document.getElementById('selection-status');
+      const filenameEl = document.getElementById('selection-filename');
+      const clearBtn = document.getElementById('clear-selection');
+
+      function showSelection(file) {
+        if (!file) return;
+        filenameEl.textContent = 'Selected: ' + file.name;
+        statusBox.hidden = false;
+      }
+
+      uploadInput.addEventListener('change', function (e) {
+        if (e.target.files && e.target.files[0]) showSelection(e.target.files[0]);
+      });
+
+      cameraInput.addEventListener('change', function (e) {
+        if (e.target.files && e.target.files[0]) showSelection(e.target.files[0]);
+      });
+
+      clearBtn.addEventListener('click', function () {
+        uploadInput.value = '';
+        cameraInput.value = '';
+        statusBox.hidden = true;
+      });
+    })();
+  </script>
+
+
+</body></html>

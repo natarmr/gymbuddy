@@ -1,0 +1,89 @@
+package com.heracles.coach.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.heracles.coach.R
+
+@Composable
+fun ProgressScreen(
+    snapshot: UiSnapshot,
+    onTabChange: (HomeTab) -> Unit,
+    onDiagnostics: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(modifier = modifier.fillMaxSize().background(colors.surface)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 76.dp, start = 20.dp, end = 20.dp, top = 24.dp),
+        ) {
+            Text("Progress", style = MaterialTheme.typography.displaySmall, color = colors.onSurface)
+            Text(
+                "Session summary · local only",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(24.dp))
+
+            StatCard("Reps completed", "${snapshot.repCount}")
+            Spacer(Modifier.height(12.dp))
+            StatCard("Current phase", snapshot.phase.wire)
+            Spacer(Modifier.height(12.dp))
+            StatCard("Pose latency p95", "${snapshot.poseP95Ms.toInt()} ms")
+            Spacer(Modifier.height(12.dp))
+            StatCard("Dropped frames", "${snapshot.droppedFrames}")
+            Spacer(Modifier.height(12.dp))
+            StatCard("Delegate / resolution", "${snapshot.delegate} · ${snapshot.resolution}")
+
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = onDiagnostics, modifier = Modifier.fillMaxWidth()) {
+                Text("Export diagnostics (redacted)")
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.privacy_notice) + "\n" +
+                    stringResource(R.string.general_guidance_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        BottomNavBar(
+            activeTab = HomeTab.PROGRESS,
+            onTabChange = onTabChange,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+@Composable
+private fun StatCard(label: String, value: String) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surfaceContainerLow, RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+    }
+}

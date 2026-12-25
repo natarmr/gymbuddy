@@ -23,6 +23,11 @@ capture server, and desktop TTS playback.
 - AndroidX CameraX / Compose / Coroutines — Apache 2.0.
 - Sarvam Bulbul TTS — external service used **only** for text-to-speech of the static cue catalogue.
 
+## Fonts
+
+Mulish and Instrument Sans variable fonts (`app/src/main/res/font/`) are
+licensed under the SIL Open Font License 1.1; see `docs/FONTS_OFL.txt`.
+
 ## Assets policy
 
 No Snapseed/TFLite/Google weights, vendor `.tflite` binaries, `.emd` cascades,

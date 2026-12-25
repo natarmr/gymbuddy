@@ -1,6 +1,7 @@
 package com.heracles.coach.ui
 
 import android.content.Context
+import android.graphics.PixelFormat
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.util.AttributeSet
@@ -23,6 +24,8 @@ class SkeletonOverlayView @JvmOverloads constructor(
     private val renderer = SkeletonRenderer()
 
     init {
+        holder.setFormat(PixelFormat.TRANSLUCENT)
+        setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         setEGLContextClientVersion(2)
         setPreserveEGLContextOnPause(true)
         setRenderer(renderer)

@@ -1,0 +1,62 @@
+package com.heracles.coach.data.voice
+
+import android.content.Context
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import com.heracles.coach.core.feedback.CueCatalog
+import com.heracles.coach.core.model.CueId
+import java.util.Locale
+
+/** Offline Android system TTS fallback. Never blocking pose inference or scoring. */
+class AndroidTtsSpeaker(
+    context: Context,
+    private val onStarted: (Double, VoiceSource) -> Unit = { _, _ -> },
+) : VoiceSpeaker {
+    private var tts: TextToSpeech? = null
+    private var ready = false
+    private var pending: Triple<CueId, String, Long>? = null
+    private var requestStartedMs = 0L
+
+    init {
+        tts = TextToSpeech(context.applicationContext) { status ->
+            ready = status == TextToSpeech.SUCCESS
+            if (ready) {
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        onStarted((System.currentTimeMillis() - requestStartedMs).toDouble(), VoiceSource.ANDROID_TTS)
+                    }
+                    override fun onDone(utteranceId: String?) = Unit
+                    override fun onError(utteranceId: String?) = Unit
+                })
+                pending?.let { (cue, language, _) ->
+                    pending = null
+                    speakNow(cue, language)
+                }
+            }
+        }
+    }
+
+    override fun speak(cue: CueId, language: String, speaker: SpeakerId) {
+        requestStartedMs = System.currentTimeMillis()
+        if (ready) speakNow(cue, language) else pending = Triple(cue, language, requestStartedMs)
+    }
+
+    private fun speakNow(cue: CueId, language: String) {
+        val engine = tts ?: return
+        val locale = runCatching { Locale.forLanguageTag(language) }.getOrDefault(Locale.US)
+        engine.setLanguage(locale)
+        val text = CueCatalog.text(cue, language)
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cue-${System.nanoTime()}")
+    }
+
+    override fun stop() {
+        pending = null
+        tts?.stop()
+    }
+
+    override fun close() {
+        pending = null
+        tts?.shutdown()
+        tts = null
+    }
+}

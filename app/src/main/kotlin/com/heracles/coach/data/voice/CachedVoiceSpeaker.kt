@@ -1,0 +1,133 @@
+package com.heracles.coach.data.voice
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import com.heracles.coach.core.feedback.CueCatalog
+import com.heracles.coach.core.model.CueId
+import com.heracles.coach.data.settings.AppSettings
+import com.heracles.coach.data.settings.SarvamMode
+
+/**
+ * VoiceSpeaker order: cached Sarvam WAV from assets/private cache -> Android
+ * system TTS fallback -> silent HUD. No network call is made during a workout;
+ * live Sarvam synthesis belongs to Phase 4.
+ */
+class CachedVoiceSpeaker(
+    context: Context,
+    private val settings: AppSettings,
+    private val onStarted: (Double, VoiceSource) -> Unit = { _, _ -> },
+) : VoiceSpeaker {
+    private val appContext = context.applicationContext
+    private val cache = HashMap<String, ByteArray?>()
+    private val playbackLock = Any()
+    private var activeTrack: AudioTrack? = null
+    private val fallback = AndroidTtsSpeaker(context, onStarted)
+    private var closed = false
+
+    override fun speak(cue: CueId, language: String, speaker: SpeakerId) {
+        if (closed || settings.sarvamMode == SarvamMode.OFF) return
+        val text = CueCatalog.text(cue, language)
+        val cacheKey = settings.voiceCacheKey(text)
+        val wav = cache.getOrPut(cacheKey) {
+            val relative = "voice/$language/${speaker.value.ifBlank { "default" }}/${cue.name.lowercase()}.wav"
+            runCatching { appContext.assets.open(relative).use { it.readBytes() } }.getOrNull()
+                ?: runCatching {
+                    java.io.File(appContext.filesDir, "voice-cache/${cacheKey.hashCode()}.wav").readBytes()
+                }.getOrNull()
+        }
+        if (wav != null && playPcm16Wav(wav)) return
+        fallback.speak(cue, language, speaker)
+    }
+
+    /** Returns true if a minimal 16-bit PCM WAV was decoded and started successfully. */
+    private fun playPcm16Wav(wav: ByteArray): Boolean {
+        if (wav.size < 44 || String(wav.copyOfRange(0, 4), Charsets.US_ASCII) != "RIFF") return false
+        var offset = 12
+        var sampleRate = 0
+        var channels = 0
+        var bitsPerSample = 0
+        var dataStart = -1
+        var dataSize = 0
+        while (offset + 8 <= wav.size) {
+            val chunkId = String(wav.copyOfRange(offset, offset + 4), Charsets.US_ASCII)
+            val size = littleEndianInt(wav, offset + 4)
+            when (chunkId) {
+                "fmt " -> {
+                    if (offset + 16 > wav.size) return false
+                    channels = littleEndianShort(wav, offset + 10)
+                    sampleRate = littleEndianInt(wav, offset + 12)
+                    bitsPerSample = littleEndianShort(wav, offset + 22)
+                }
+                "data" -> {
+                    dataStart = offset + 8
+                    dataSize = size
+                }
+            }
+            offset += 8 + size + (size and 1)
+        }
+        if (sampleRate <= 0 || channels <= 0 || bitsPerSample != 16 || dataStart < 0) return false
+        val pcmEnd = minOf(wav.size, dataStart + dataSize)
+        val pcm = wav.copyOfRange(dataStart, pcmEnd)
+        val startedMs = System.currentTimeMillis()
+        val channelConfig = if (channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
+        val minSize = AudioTrack.getMinBufferSize(sampleRate, channelConfig, AudioFormat.ENCODING_PCM_16BIT)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(channelConfig)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build()
+            )
+            .setBufferSizeInBytes(maxOf(minSize, pcm.size))
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+        return try {
+            synchronized(playbackLock) {
+                activeTrack?.stop()
+                activeTrack?.release()
+                track.write(pcm, 0, pcm.size)
+                track.play()
+                activeTrack = track
+            }
+            onStarted((System.currentTimeMillis() - startedMs).toDouble(), VoiceSource.CACHED_SARVAM)
+            true
+        } catch (_: Exception) {
+            track.release()
+            false
+        }
+    }
+
+    override fun stop() {
+        synchronized(playbackLock) {
+            activeTrack?.stop()
+            activeTrack?.release()
+            activeTrack = null
+        }
+        fallback.stop()
+    }
+
+    override fun close() {
+        closed = true
+        stop()
+        fallback.close()
+    }
+
+    private fun littleEndianInt(bytes: ByteArray, at: Int): Int =
+        (bytes[at].toInt() and 0xff) or
+            ((bytes[at + 1].toInt() and 0xff) shl 8) or
+            ((bytes[at + 2].toInt() and 0xff) shl 16) or
+            ((bytes[at + 3].toInt() and 0xff) shl 24)
+
+    private fun littleEndianShort(bytes: ByteArray, at: Int): Int =
+        (bytes[at].toInt() and 0xff) or ((bytes[at + 1].toInt() and 0xff) shl 8)
+}

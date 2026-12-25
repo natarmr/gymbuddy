@@ -12,6 +12,9 @@ import com.heracles.coach.data.pose.ModelAssetManager
 import com.heracles.coach.data.pose.PoseFrame
 import com.heracles.coach.data.pose.PoseSource
 import com.heracles.coach.data.settings.AppSettings
+import com.heracles.coach.data.voice.CachedVoiceSpeaker
+import com.heracles.coach.data.voice.SpeakerId
+import com.heracles.coach.data.voice.VoiceSpeaker
 import com.heracles.coach.data.workout.WorkoutEngine
 import com.heracles.coach.data.workout.WorkoutTick
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +25,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
+import java.util.concurrent.Executors
 
 /** Compact HUD state: Compose only recomposes when one of these values changes. */
 data class UiSnapshot(
@@ -62,6 +66,10 @@ class WorkoutCoordinator(
     private var slowFrames = 0
     private var degraded = false
     private var modelInfo: String = ""
+    private val voiceExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "voice-cue") }
+    private val voiceSpeaker: VoiceSpeaker = CachedVoiceSpeaker(context, settings) { ms, source ->
+        engine.recordVoiceStartMs(ms, source)
+    }
 
     @Volatile
     var mode: WorkoutMode = WorkoutMode.CAMERA
@@ -158,6 +166,18 @@ class WorkoutCoordinator(
 
     private fun handleTick(tick: WorkoutTick, poseFrame: PoseFrame) {
         overlay?.setLandmarks(poseFrame.landmarks)
+        // Audio requests are serialized off the camera/pose thread; generation
+        // checks ensure a late cue never interrupts the next rep's cue.
+        if (tick.cancelPendingCue) {
+            voiceExecutor.execute { voiceSpeaker.stop() }
+        }
+        tick.cueRequest?.let { request ->
+            voiceExecutor.execute {
+                if (engine.isCueCurrent(request)) {
+                    voiceSpeaker.speak(request.cue, settings.language, SpeakerId(settings.sarvamVoice))
+                }
+            }
+        }
         publishUi()
     }
 
@@ -226,6 +246,8 @@ class WorkoutCoordinator(
 
     fun close() {
         stop()
+        voiceExecutor.execute { voiceSpeaker.close() }
+        voiceExecutor.shutdown()
         scope.cancel()
     }
 }

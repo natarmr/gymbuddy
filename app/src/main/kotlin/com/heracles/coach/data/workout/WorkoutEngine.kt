@@ -2,9 +2,10 @@ package com.heracles.coach.data.workout
 
 import com.heracles.coach.core.angles.jointAngles
 import com.heracles.coach.core.exercises.defaultRegistry
-import com.heracles.coach.core.feedback.CueCatalog
 import com.heracles.coach.core.feedback.CueDecision
 import com.heracles.coach.core.feedback.CuePolicy
+import com.heracles.coach.core.feedback.CueRequest
+import com.heracles.coach.core.feedback.CueScheduler
 import com.heracles.coach.core.feedback.FormRules
 import com.heracles.coach.core.model.CueState
 import com.heracles.coach.core.model.FormVerdict
@@ -30,6 +31,8 @@ data class WorkoutTick(
     val cue: CueDecision?,
     val repCompleted: Boolean,
     val verdict: FormVerdict? = null,
+    val cueRequest: CueRequest? = null,
+    val cancelPendingCue: Boolean = false,
 )
 
 /**
@@ -43,15 +46,19 @@ class WorkoutEngine(
     private val settings: AppSettings,
     source: String = "camera",
     private val clockMs: () -> Long = { System.currentTimeMillis() },
+    private val onCancelCue: (() -> Unit)? = null,
 ) {
     private val definition = defaultRegistry.select(settings.exercise)
     private val phaseMachine = PhaseMachine(
         definition = definition,
         strictness = settings.strictness,
     )
-    private val cuePolicy = CuePolicy(
-        cooldownMs = settings.cueCooldownMs,
-        goodRepInterval = settings.goodRepCueInterval,
+    private val cueScheduler = CueScheduler(
+        policy = CuePolicy(
+            cooldownMs = settings.cueCooldownMs,
+            goodRepInterval = settings.goodRepCueInterval,
+        ),
+        language = settings.language,
     )
 
     val latencyStats = LatencyStats()
@@ -67,10 +74,12 @@ class WorkoutEngine(
         private set
     var latestConfidence: Float = 0f
         private set
+    val cueGeneration: Long get() = cueScheduler.currentGeneration()
+
+    fun isCueCurrent(request: CueRequest): Boolean = cueScheduler.isCurrent(request)
 
     private val session = SessionInfo("local", definition.name, source)
     private var frameIdx = 0L
-    private var lastCueAtMs: Long? = null
     private var lastCueText = ""
     private var lastCueShownAtMs = 0L
     private var lastVerdict: FormVerdict = FormVerdict.LowConfidence
@@ -94,11 +103,21 @@ class WorkoutEngine(
         } else {
             phaseMachine.update(knee, lean, confidence, now / 1000.0, angles)
         }
+        val previousPhase = phase
         phase = assessment.phase
+
+        // A new descent invalidates any in-flight audio from the previous rep.
+        var cancelPendingCue = false
+        if (previousPhase != RepPhase.DESCENDING && phase == RepPhase.DESCENDING && assessment.repEvent == null) {
+            cueScheduler.beginRep()
+            cancelPendingCue = true
+            onCancelCue?.invoke()
+        }
 
         var repCompleted = false
         var verdict: FormVerdict? = null
         var cueDecision: CueDecision? = null
+        var cueRequest: CueRequest? = null
 
         val event = assessment.repEvent
         if (event != null) {
@@ -129,14 +148,13 @@ class WorkoutEngine(
             )
             latencyStats.recordRep(verdict is FormVerdict.Wrong)
             diagnosticLog.logRep(event.asMap() + mapOf("verdict" to verdictName(verdict)))
-            cueDecision = cuePolicy.shouldCue(
+            cueRequest = cueScheduler.onRepCompleted(
                 verdict = verdict,
                 repIndex = event.repIndex,
                 nowMs = now,
-                lastCueAtMs = lastCueAtMs,
                 noPerson = noPerson,
             )
-            if (cueDecision.cue != null) lastCueAtMs = now
+            cueDecision = cueRequest?.let { CueDecision(it.cue, "scheduled") }
             val heuristicScore = max(0.0, 100.0 - lastFaults.size * 20.0)
             lastLastRep = LastRep(
                 index = event.repIndex,
@@ -148,19 +166,17 @@ class WorkoutEngine(
         } else if (assessment.phase == RepPhase.PAUSED) {
             // Low-confidence frames show "readjust camera" at most once per cooldown;
             // they never produce a Wrong verdict or increment the rep count.
-            cueDecision = cuePolicy.shouldCue(
-                verdict = FormVerdict.LowConfidence,
+            cueRequest = cueScheduler.onLowConfidence(
                 repIndex = phaseMachine.count,
                 nowMs = now,
-                lastCueAtMs = lastCueAtMs,
                 noPerson = noPerson,
             )
-            if (cueDecision.cue != null) lastCueAtMs = now
+            cueDecision = cueRequest?.let { CueDecision(it.cue, "low_confidence") }
         }
 
-        val cueJustIssued = cueDecision?.cue != null
+        val cueJustIssued = cueRequest != null
         if (cueJustIssued) {
-            lastCueText = CueCatalog.text(cueDecision.cue!!, settings.language)
+            lastCueText = cueRequest!!.text
             lastCueShownAtMs = now
         }
         val cueVisible = now - lastCueShownAtMs <= 2500L
@@ -186,7 +202,7 @@ class WorkoutEngine(
                 frameAgeMs = frame.frameAgeMs,
             ),
         )
-        return WorkoutTick(hud, cueDecision, repCompleted, verdict)
+        return WorkoutTick(hud, cueDecision, repCompleted, verdict, cueRequest, cancelPendingCue)
     }
 
     fun recordVoiceStartMs(ms: Double, source: VoiceSource) {
@@ -201,7 +217,7 @@ class WorkoutEngine(
         latencyStats.reset()
         diagnosticLog.clear()
         frameIdx = 0
-        lastCueAtMs = null
+        cueScheduler.reset()
         lastCueText = ""
         lastLastRep = null
         lastVerdict = FormVerdict.LowConfidence

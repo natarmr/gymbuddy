@@ -14,7 +14,7 @@ class AndroidTtsSpeaker(
 ) : VoiceSpeaker {
     private var tts: TextToSpeech? = null
     private var ready = false
-    private var pending: Triple<CueId, String, Long>? = null
+    private var pending: Pair<String, String>? = null
     private var requestStartedMs = 0L
 
     init {
@@ -28,24 +28,27 @@ class AndroidTtsSpeaker(
                     override fun onDone(utteranceId: String?) = Unit
                     override fun onError(utteranceId: String?) = Unit
                 })
-                pending?.let { (cue, language, _) ->
+                pending?.let { (text, language) ->
                     pending = null
-                    speakNow(cue, language)
+                    speakNow(text, language)
                 }
             }
         }
     }
 
     override fun speak(cue: CueId, language: String, speaker: SpeakerId) {
-        requestStartedMs = System.currentTimeMillis()
-        if (ready) speakNow(cue, language) else pending = Triple(cue, language, requestStartedMs)
+        speakText(CueCatalog.text(cue, language), language)
     }
 
-    private fun speakNow(cue: CueId, language: String) {
+    fun speakText(text: String, language: String) {
+        requestStartedMs = System.currentTimeMillis()
+        if (ready) speakNow(text, language) else pending = text to language
+    }
+
+    private fun speakNow(text: String, language: String) {
         val engine = tts ?: return
         val locale = runCatching { Locale.forLanguageTag(language) }.getOrDefault(Locale.US)
         engine.setLanguage(locale)
-        val text = CueCatalog.text(cue, language)
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cue-${System.nanoTime()}")
     }
 

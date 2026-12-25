@@ -35,6 +35,12 @@ data class AppSettings(
     val minTrackingConfidence: Float = 0.5f,
     val goodRepCueInterval: Int = 3,
     val cueCooldownMs: Long = 1500L,
+    /** Optional post-local structured-JSON verification; never gates the hot loop. */
+    val cloudVerificationEnabled: Boolean = false,
+    val cloudVerifierEndpoint: String = "",
+    val cloudVerifierModel: String = "",
+    val cloudVerifierHeader: String = "api-subscription-key",
+    val cloudVerificationTimeoutMs: Long = 4000L,
     val sarvamApiKey: String = "",
 ) {
     init {
@@ -72,6 +78,10 @@ data class AppSettings(
         "min_tracking_confidence" to minTrackingConfidence,
         "good_rep_cue_interval" to goodRepCueInterval,
         "cue_cooldown_ms" to cueCooldownMs,
+        "cloud_verification_enabled" to cloudVerificationEnabled,
+        "cloud_verifier_endpoint" to cloudVerifierEndpoint,
+        "cloud_verifier_model" to cloudVerifierModel,
+        "cloud_verification_timeout_ms" to cloudVerificationTimeoutMs,
         "has_sarvam_key" to sarvamApiKey.isNotEmpty(),
     )
 

@@ -74,6 +74,8 @@ class WorkoutEngine(
         private set
     var latestConfidence: Float = 0f
         private set
+    var latestRepFeatures: RepFeatures? = null
+        private set
     val cueGeneration: Long get() = cueScheduler.currentGeneration()
 
     fun isCueCurrent(request: CueRequest): Boolean = cueScheduler.isCurrent(request)
@@ -139,6 +141,7 @@ class WorkoutEngine(
                 definition = definition,
             )
             lastVerdict = verdict
+            latestRepFeatures = features
             repCompleted = true
             lastFaults = FormRules.localFaults(
                 angles,

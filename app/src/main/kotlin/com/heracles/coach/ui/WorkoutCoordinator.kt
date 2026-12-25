@@ -6,13 +6,18 @@ import androidx.lifecycle.LifecycleOwner
 import com.heracles.coach.core.model.FormVerdict
 import com.heracles.coach.core.model.RepPhase
 import com.heracles.coach.data.camera.CameraXSource
+import com.heracles.coach.data.cloud.SarvamCloudVerifier
+import com.heracles.coach.data.cloud.VerificationRequest
+import com.heracles.coach.data.cloud.VerificationResult
 import com.heracles.coach.data.pose.MediaPipePoseSource
 import com.heracles.coach.data.pose.MockPoseSource
 import com.heracles.coach.data.pose.ModelAssetManager
 import com.heracles.coach.data.pose.PoseFrame
 import com.heracles.coach.data.pose.PoseSource
 import com.heracles.coach.data.settings.AppSettings
+import com.heracles.coach.data.settings.SarvamMode
 import com.heracles.coach.data.voice.CachedVoiceSpeaker
+import com.heracles.coach.data.voice.SarvamTtsClient
 import com.heracles.coach.data.voice.SpeakerId
 import com.heracles.coach.data.voice.VoiceSpeaker
 import com.heracles.coach.data.workout.WorkoutEngine
@@ -24,6 +29,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 
@@ -67,9 +73,13 @@ class WorkoutCoordinator(
     private var degraded = false
     private var modelInfo: String = ""
     private val voiceExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "voice-cue") }
-    private val voiceSpeaker: VoiceSpeaker = CachedVoiceSpeaker(context, settings) { ms, source ->
+    private val voiceSpeaker: CachedVoiceSpeaker = CachedVoiceSpeaker(context, settings) { ms, source ->
         engine.recordVoiceStartMs(ms, source)
     }
+    private val cloudVerifier = SarvamCloudVerifier(settings)
+    private val sarvamTts = SarvamTtsClient(settings)
+    private var lastVerification: VerificationResult? = null
+    private var verifiedCueText: String? = null
 
     @Volatile
     var mode: WorkoutMode = WorkoutMode.CAMERA
@@ -169,12 +179,33 @@ class WorkoutCoordinator(
         // Audio requests are serialized off the camera/pose thread; generation
         // checks ensure a late cue never interrupts the next rep's cue.
         if (tick.cancelPendingCue) {
+            verifiedCueText = null
             voiceExecutor.execute { voiceSpeaker.stop() }
         }
         tick.cueRequest?.let { request ->
             voiceExecutor.execute {
-                if (engine.isCueCurrent(request)) {
-                    voiceSpeaker.speak(request.cue, settings.language, SpeakerId(settings.sarvamVoice))
+                if (!engine.isCueCurrent(request)) return@execute
+                val features = engine.latestRepFeatures
+                val verification = if (settings.cloudVerificationEnabled && features != null) {
+                    cloudVerifier.verify(VerificationRequest.from(features, engine.currentVerdict))
+                } else {
+                    null
+                }
+                if (!engine.isCueCurrent(request)) return@execute
+                val speaker = SpeakerId(settings.sarvamVoice)
+                if (verification != null) {
+                    lastVerification = verification
+                    verifiedCueText = verification.correction
+                    val text = verification.correction
+                    val key = sarvamTts.cacheKey(text)
+                    val cacheFile = File(context.filesDir, "voice-cache/${key.hashCode()}.wav")
+                    if (!cacheFile.exists() && settings.sarvamMode == SarvamMode.LIVE_FALLBACK) {
+                        sarvamTts.synthesize(text, settings.language, speaker, cacheFile)
+                    }
+                    voiceSpeaker.speakText(text, settings.language, speaker, key)
+                    publishUi()
+                } else {
+                    voiceSpeaker.speak(request.cue, settings.language, speaker)
                 }
             }
         }
@@ -201,6 +232,17 @@ class WorkoutCoordinator(
     fun recalibrate() = engine.recalibrate()
 
     fun diagnosticJson(): String {
+        lastVerification?.let { v ->
+            engine.diagnosticLog.logEvent(
+                "cloud_verification",
+                mapOf(
+                    "verdict" to v.verdictLabel,
+                    "whats_right" to v.whatsRight,
+                    "whats_wrong" to v.whatsWrong,
+                    "correction" to v.correction,
+                ),
+            )
+        }
         engine.diagnosticLog.logSnapshot(engine.diagnosticSnapshot(android.os.Build.MODEL, android.os.Build.VERSION.RELEASE))
         return engine.diagnosticLog.toJsonL()
     }
@@ -217,7 +259,7 @@ class WorkoutCoordinator(
             repCount = stats.reps,
             phase = engine.phase,
             verdictText = verdictText,
-            cueText = engine.latestCueText,
+            cueText = verifiedCueText ?: engine.latestCueText,
             confidence = engine.latestConfidence,
             delegate = engine.delegateUsed,
             resolution = engine.analysisResolution,

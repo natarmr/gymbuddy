@@ -28,18 +28,34 @@ class CachedVoiceSpeaker(
     private var closed = false
 
     override fun speak(cue: CueId, language: String, speaker: SpeakerId) {
+        speakText(
+            text = CueCatalog.text(cue, language),
+            language = language,
+            speaker = speaker,
+            assetName = "${cue.name.lowercase()}.wav",
+        )
+    }
+
+    /** Speaks cloud-verified correction text using cache -> Android TTS fallback. */
+    fun speakText(
+        text: String,
+        language: String,
+        speaker: SpeakerId,
+        cacheKey: String = settings.voiceCacheKey(text),
+        assetName: String? = null,
+    ) {
         if (closed || settings.sarvamMode == SarvamMode.OFF) return
-        val text = CueCatalog.text(cue, language)
-        val cacheKey = settings.voiceCacheKey(text)
         val wav = cache.getOrPut(cacheKey) {
-            val relative = "voice/$language/${speaker.value.ifBlank { "default" }}/${cue.name.lowercase()}.wav"
-            runCatching { appContext.assets.open(relative).use { it.readBytes() } }.getOrNull()
-                ?: runCatching {
-                    java.io.File(appContext.filesDir, "voice-cache/${cacheKey.hashCode()}.wav").readBytes()
-                }.getOrNull()
+            val assetBytes = assetName?.let { name ->
+                val relative = "voice/$language/${speaker.value.ifBlank { "default" }}/$name"
+                runCatching { appContext.assets.open(relative).use { it.readBytes() } }.getOrNull()
+            }
+            assetBytes ?: runCatching {
+                java.io.File(appContext.filesDir, "voice-cache/${cacheKey.hashCode()}.wav").readBytes()
+            }.getOrNull()
         }
         if (wav != null && playPcm16Wav(wav)) return
-        fallback.speak(cue, language, speaker)
+        fallback.speakText(text, language)
     }
 
     /** Returns true if a minimal 16-bit PCM WAV was decoded and started successfully. */

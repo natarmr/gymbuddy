@@ -1,10 +1,6 @@
 package com.heracles.coach.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,11 +10,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +38,7 @@ import com.heracles.coach.data.settings.SarvamLanguages
 import com.heracles.coach.data.settings.SettingsRepository
 
 /** Language & voice page opened from the Welcome screen's top-right settings button. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LanguageSettingsScreen(
     repository: SettingsRepository,
@@ -48,6 +48,8 @@ fun LanguageSettingsScreen(
     val colors = MaterialTheme.colorScheme
     var language by remember { mutableStateOf("en-IN") }
     var voice by remember { mutableStateOf("") }
+    var langExpanded by remember { mutableStateOf(false) }
+    var voiceExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val loaded = repository.load()
@@ -58,6 +60,11 @@ fun LanguageSettingsScreen(
     fun save(lang: String, v: String) {
         val current = repository.load()
         repository.save(current.copy(language = lang, sarvamVoice = v))
+    }
+
+    val selectedLanguage = SarvamLanguages.ALL.firstOrNull { it.code == language }
+    val voiceOptions = remember(voice) {
+        (SarvamLanguages.VOICE_PRESETS + voice).filter { it.isNotBlank() }.distinct()
     }
 
     Surface(modifier = modifier.fillMaxSize(), color = colors.surface) {
@@ -77,97 +84,93 @@ fun LanguageSettingsScreen(
                     Text("Applies across Trainer and Spotter", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(24.dp))
 
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                item {
-                    Text("Speech language", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
-                    Spacer(Modifier.height(4.dp))
-                }
-                items(SarvamLanguages.ALL, key = { it.code }) { lang ->
-                    val selected = lang.code == language
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                if (selected) colors.primaryContainer else colors.surfaceContainerLow,
-                                RoundedCornerShape(12.dp),
-                            )
-                            .then(
-                                if (selected) Modifier
-                                else Modifier.border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp)),
-                            )
-                            .clickable {
-                                language = lang.code
-                                save(lang.code, voice)
-                            }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column {
-                            Text("${lang.name} · ${lang.nativeName}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
-                            Text(lang.code, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                        }
-                        if (selected) Text("✓", style = MaterialTheme.typography.titleMedium, color = colors.primary)
-                    }
-                }
-                item {
-                    Spacer(Modifier.height(12.dp))
-                    Text("Voice", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Choose a Bulbul voice tag or paste a custom tag from your Sarvam voice document.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                items(SarvamLanguages.VOICE_PRESETS.chunked(2)) { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { tag ->
-                            val selected = tag == voice
-                            Text(
-                                if (tag.isEmpty()) "Default" else tag,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) colors.onPrimary else colors.onSurface,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .background(
-                                        if (selected) colors.primary else colors.surfaceContainerLow,
-                                        RoundedCornerShape(999.dp),
-                                    )
-                                    .then(
-                                        if (selected) Modifier
-                                        else Modifier.border(1.dp, colors.outlineVariant, RoundedCornerShape(999.dp)),
-                                    )
-                                    .clickable {
-                                        voice = tag
-                                        save(language, tag)
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-                item {
-                    Spacer(Modifier.height(8.dp))
+                ExposedDropdownMenuBox(
+                    expanded = langExpanded,
+                    onExpandedChange = { langExpanded = it },
+                ) {
                     OutlinedTextField(
-                        value = voice,
-                        onValueChange = { v ->
-                            voice = v
-                            save(language, v)
-                        },
-                        label = { Text("Custom voice tag") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        value = selectedLanguage?.let { "${it.name} · ${it.nativeName} (${it.code})" } ?: language,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Speech language") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                     )
+                    ExposedDropdownMenu(
+                        expanded = langExpanded,
+                        onDismissRequest = { langExpanded = false },
+                    ) {
+                        SarvamLanguages.ALL.forEach { lang ->
+                            DropdownMenuItem(
+                                text = { Text("${lang.name} · ${lang.nativeName} (${lang.code})") },
+                                onClick = {
+                                    language = lang.code
+                                    save(lang.code, voice)
+                                    langExpanded = false
+                                },
+                            )
+                        }
+                    }
                 }
+
+                ExposedDropdownMenuBox(
+                    expanded = voiceExpanded,
+                    onExpandedChange = { voiceExpanded = it },
+                ) {
+                    OutlinedTextField(
+                        value = if (voice.isBlank()) "Default voice" else voice,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Voice") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = voiceExpanded,
+                        onDismissRequest = { voiceExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Default voice") },
+                            onClick = {
+                                voice = ""
+                                save(language, "")
+                                voiceExpanded = false
+                            },
+                        )
+                        voiceOptions.forEach { tag ->
+                            DropdownMenuItem(
+                                text = { Text(tag) },
+                                onClick = {
+                                    voice = tag
+                                    save(language, tag)
+                                    voiceExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = voice,
+                    onValueChange = { v ->
+                        voice = v
+                        save(language, v)
+                    },
+                    label = { Text("Custom voice tag (from Sarvam beta doc)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             Spacer(Modifier.height(12.dp))
             Text(

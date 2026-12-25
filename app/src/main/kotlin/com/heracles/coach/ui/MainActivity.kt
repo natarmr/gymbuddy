@@ -29,10 +29,15 @@ import com.heracles.coach.data.pose.MockPoseSource
 import com.heracles.coach.data.pose.ReplayPoseSource
 import com.heracles.coach.data.settings.EncryptedPrefsStore
 import com.heracles.coach.data.settings.SettingsRepository
+import com.heracles.coach.data.spotter.SpotterCoordinator
+import com.heracles.coach.data.spotter.SpotterSnapshot
+import com.heracles.coach.data.spotter.SpotterStore
+import java.io.File
 
 private sealed interface AppScreen {
     data object Welcome : AppScreen
     data object Spotter : AppScreen
+    data object SpotterLog : AppScreen
     data object ExerciseGrid : AppScreen
     data object WorkoutOptions : AppScreen
     data object Camera : AppScreen
@@ -70,12 +75,31 @@ class MainActivity : ComponentActivity() {
         var screen by remember { mutableStateOf<AppScreen>(AppScreen.Welcome) }
         var snapshot by remember { mutableStateOf(UiSnapshot()) }
         var cameraGranted by remember { mutableStateOf(false) }
+        var micGranted by remember { mutableStateOf(false) }
         var activeWorkout by remember { mutableStateOf<ActiveWorkout>(ActiveWorkout.None) }
         var analysisInProgress by remember { mutableStateOf(false) }
         var confirmExit by remember { mutableStateOf(false) }
         var statusText by remember { mutableStateOf<String?>(null) }
         var diagnosticsText by remember { mutableStateOf<String?>(null) }
         var coordinator by remember { mutableStateOf<WorkoutCoordinator?>(null) }
+        var spotterSnapshot by remember { mutableStateOf(SpotterSnapshot()) }
+        var spotterCoordinator by remember { mutableStateOf<SpotterCoordinator?>(null) }
+
+        DisposableEffect(settings) {
+            val sc = SpotterCoordinator(context, settings) { spotterSnapshot = it }
+            spotterCoordinator = sc
+            onDispose {
+                sc.close()
+                spotterCoordinator = null
+            }
+        }
+        val micPermissionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            micGranted = granted
+            if (granted) spotterCoordinator?.start()
+            else statusText = "Microphone permission needed for Spotter voice commands."
+        }
 
         val previewView = remember { PreviewView(context) }
         val overlayView = remember { SkeletonOverlayView(context) }
@@ -87,13 +111,16 @@ class MainActivity : ComponentActivity() {
                     when {
                         confirmExit -> confirmExit = false
                         diagnosticsText != null -> diagnosticsText = null
+                        screen == AppScreen.SpotterLog -> screen = AppScreen.Spotter
                         analysisInProgress && activeWorkout is ActiveWorkout.Video -> confirmExit = true
                         screen != AppScreen.Welcome -> {
                             activeWorkout = ActiveWorkout.None
+                            if (screen == AppScreen.Spotter) spotterCoordinator?.stop()
                             screen = when (screen) {
                                 AppScreen.Spotter, AppScreen.ExerciseGrid -> AppScreen.Welcome
                                 AppScreen.WorkoutOptions, AppScreen.Progress, AppScreen.Settings -> AppScreen.ExerciseGrid
                                 AppScreen.Camera -> AppScreen.WorkoutOptions
+                                AppScreen.SpotterLog -> AppScreen.Spotter
                                 AppScreen.Welcome -> AppScreen.Welcome
                             }
                         }
@@ -177,7 +204,23 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxSize(),
             )
             AppScreen.Spotter -> SpotterScreen(
-                onBack = { screen = AppScreen.Welcome },
+                snapshot = spotterSnapshot,
+                onStart = {
+                    if (!micGranted) micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    else spotterCoordinator?.start()
+                },
+                onGo = { spotterCoordinator?.startSetManually() },
+                onStop = { spotterCoordinator?.stopSetManually() },
+                onShowLog = { screen = AppScreen.SpotterLog },
+                onBack = {
+                    spotterCoordinator?.stop()
+                    screen = AppScreen.Welcome
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppScreen.SpotterLog -> SpotterLogScreen(
+                records = SpotterStore(File(context.filesDir, "spotter")).readForDate(java.time.LocalDate.now()),
+                onBack = { screen = AppScreen.Spotter },
                 modifier = Modifier.fillMaxSize(),
             )
             AppScreen.ExerciseGrid -> ExerciseGridScreen(

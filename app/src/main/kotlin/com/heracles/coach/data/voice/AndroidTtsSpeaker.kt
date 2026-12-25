@@ -16,6 +16,13 @@ class AndroidTtsSpeaker(
     private var ready = false
     private var pending: Pair<String, String>? = null
     private var requestStartedMs = 0L
+    @Volatile
+    private var speechRate: Float = 1.15f
+
+    fun setSpeechRate(rate: Float) {
+        speechRate = rate.coerceIn(0.8f, 1.6f)
+        tts?.setSpeechRate(speechRate)
+    }
 
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
@@ -49,6 +56,7 @@ class AndroidTtsSpeaker(
         val engine = tts ?: return
         val locale = runCatching { Locale.forLanguageTag(language) }.getOrDefault(Locale.US)
         engine.setLanguage(locale)
+        engine.setSpeechRate(speechRate)
         // QUEUE_ADD avoids flushing mid-phrase if two cues overlap.
         engine.speak(text, TextToSpeech.QUEUE_ADD, null, "cue-${System.nanoTime()}")
     }

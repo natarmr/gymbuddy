@@ -2,6 +2,8 @@ package com.heracles.coach.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,15 +28,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.camera.view.PreviewView
 import com.heracles.coach.R
 import com.heracles.coach.core.exercises.Strictness
+import com.heracles.coach.core.model.RepPhase
 
-/** Live camera + OpenGL skeleton session, themed to match the Trainer Home screen. */
+/** Camera session screen matching the reference mockup (Main@2x.png). */
 @Composable
 fun CameraScreen(
     snapshot: UiSnapshot,
@@ -52,154 +61,277 @@ fun CameraScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(modifier = modifier.fillMaxSize(), color = colors.surface) {
-        Column(modifier = Modifier.statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Column(
+            modifier = Modifier
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            // Header: back, title, fps + diagnostics pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Record form", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                Text(
+                    "Record form",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Row(
+                    modifier = Modifier
+                        .clickable(onClick = onDiagnostics)
+                        .border(1.dp, colors.outlineVariant, RoundedCornerShape(999.dp))
+                        .background(colors.surface, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
                     Text(
-                        "${snapshot.mode} · ${snapshot.delegate} · ${snapshot.resolution}",
-                        style = MaterialTheme.typography.labelMedium,
+                        "${snapshot.fps.toInt()} fps · Diagnostics",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                     )
                 }
-                Text(
-                    "${snapshot.fps.toInt()} fps",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
-                )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
 
+            // Segmented mode control
+            ModeSegmented(
+                modes = listOf(
+                    "Camera" to (snapshot.mode == "camera"),
+                    "Replay" to (snapshot.mode == "replay"),
+                    "Mock" to (snapshot.mode == "mock"),
+                ),
+                onSelect = { label ->
+                    onModeChange(
+                        when (label) {
+                            "Camera" -> WorkoutMode.CAMERA
+                            "Replay" -> WorkoutMode.REPLAY
+                            else -> WorkoutMode.MOCK
+                        }
+                    )
+                },
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // Dark preview card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .background(Color(0xFF101418), RoundedCornerShape(16.dp))
-                    .clip(RoundedCornerShape(16.dp)),
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xFF1D1B2E)),
             ) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
                 AndroidView(factory = { overlayView }, modifier = Modifier.fillMaxSize())
-                // Framing guide: corner brackets showing where the full body should fit.
-                val guideColor = if (snapshot.fullBodyInView) Color(0xFF4CAF50) else Color(0xFFBBDEFB)
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val arm = 28.dp.toPx()
-                    val sw = 3.dp.toPx()
-                    val w = size.width
-                    val h = size.height
-                    val insetX = w * 0.12f
-                    val insetY = h * 0.10f
-                    fun offset(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
-                    drawLine(guideColor, offset(insetX, insetY), offset(insetX + arm, insetY), sw)
-                    drawLine(guideColor, offset(insetX, insetY), offset(insetX, insetY + arm), sw)
-                    drawLine(guideColor, offset(w - insetX - arm, insetY), offset(w - insetX, insetY), sw)
-                    drawLine(guideColor, offset(w - insetX, insetY), offset(w - insetX, insetY + arm), sw)
-                    drawLine(guideColor, offset(insetX, h - insetY - arm), offset(insetX, h - insetY), sw)
-                    drawLine(guideColor, offset(insetX, h - insetY), offset(insetX + arm, h - insetY), sw)
-                    drawLine(guideColor, offset(w - insetX - arm, h - insetY), offset(w - insetX, h - insetY), sw)
-                    drawLine(guideColor, offset(w - insetX, h - insetY - arm), offset(w - insetX, h - insetY), sw)
+
+                // Top labels inside preview
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "Camera preview",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            if (snapshot.phase == RepPhase.PAUSED) "Paused" else "Live",
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            if (snapshot.isFrontCamera) "Front" else "Back",
+                            color = Color(0xFFB3A8E0),
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.clickable(onClick = onFlipCamera),
+                        )
+                    }
+                }
+
+                // Dashed body guide
+                val guideColor = if (snapshot.fullBodyInView) Color(0xFF4CAF50) else Color(0xFFB3A8E0)
+                Canvas(modifier = Modifier.size(220.dp, 320.dp).align(Alignment.Center)) {
+                    val rect = Size(size.width, size.height)
+                    drawRoundRect(
+                        color = guideColor,
+                        topLeft = Offset.Zero,
+                        size = rect,
+                        cornerRadius = CornerRadius(size.width / 2, size.width / 2),
+                        style = Stroke(width = 2.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+                    )
                 }
                 Text(
-                    snapshot.framingText,
-                    color = if (snapshot.fullBodyInView) Color(0xFFA5D6A7) else Color.White,
+                    "Stand side-on,\nfull body in frame",
+                    color = Color(0xFFE8E0EB),
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 12.dp)
-                        .background(Color(0x99000000), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center),
                 )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp)
-                        .background(Color(0x99000000), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text("Reps: ${snapshot.repCount}", color = Color.White, style = MaterialTheme.typography.displaySmall)
-                    Text("Phase: ${snapshot.phase.wire}", color = Color(0xFFEAD7FF), style = MaterialTheme.typography.bodyMedium)
-                    Text("Verdict: ${snapshot.verdictText}", color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        "Confidence: ${"%.2f".format(snapshot.confidence)} · ${snapshot.poseP95Ms.toInt()} ms p95",
-                        color = Color(0xFFCBC4CF),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+
+                // Bottom status banner (no-person / framing / spoken cue)
+                val bannerTitle: String?
+                val bannerBody: String?
+                if (snapshot.framingText.contains("No person", ignoreCase = true)) {
+                    bannerTitle = "No person detected"
+                    bannerBody = "Turn sideways to the camera and step back."
+                } else if (snapshot.cueText.isNotBlank() && !snapshot.fullBodyInView) {
+                    bannerTitle = null
+                    bannerBody = snapshot.cueText
+                } else if (snapshot.statusMessage.isNotBlank()) {
+                    bannerTitle = null
+                    bannerBody = snapshot.statusMessage
+                } else {
+                    bannerTitle = null
+                    bannerBody = null
                 }
-                if (snapshot.cueText.isNotBlank()) {
-                    Text(
-                        snapshot.cueText,
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium,
+                if (bannerTitle != null || bannerBody != null) {
+                    Column(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .align(Alignment.BottomCenter)
-                            .padding(12.dp)
-                            .background(Color(0xCC544171), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+                            .padding(16.dp)
+                            .background(Color.White, RoundedCornerShape(16.dp))
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        if (bannerTitle != null) {
+                            Text(bannerTitle, style = MaterialTheme.typography.titleMedium, color = Color(0xFF1D1B1E))
+                        }
+                        if (bannerBody != null) {
+                            Text(bannerBody, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF4A454E))
+                        }
+                    }
                 }
             }
 
-            if (snapshot.statusMessage.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(snapshot.statusMessage, style = MaterialTheme.typography.bodySmall, color = colors.error)
+            Spacer(Modifier.height(16.dp))
+
+            // Form status card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.surfaceContainerLow, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${snapshot.repCount}", style = MaterialTheme.typography.displayLarge)
+                    Text("reps", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .size(1.dp, 32.dp)
+                        .background(colors.outlineVariant),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    val (formLabel, formSub) = formStatus(snapshot)
+                    Text(
+                        "Form: $formLabel",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.onSurface,
+                    )
+                    Text(formSub, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Strictness pills
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Strictness", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                for (level in Strictness.entries) {
+                    val selected = level == strictness
+                    Row(
+                        modifier = Modifier
+                            .clickable { onStrictnessChange(level) }
+                            .then(
+                                if (selected) Modifier.background(colors.primary, RoundedCornerShape(999.dp))
+                                else Modifier
+                                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(999.dp))
+                                    .background(colors.surface, RoundedCornerShape(999.dp)),
+                            )
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            level.wire.replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = if (selected) colors.onPrimary else colors.onSurface,
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "Recalibrate",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.primary,
+                    modifier = Modifier.clickable(onClick = onRecalibrate),
+                )
             }
 
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilterChip(
-                    selected = snapshot.mode == "camera",
-                    onClick = { onModeChange(WorkoutMode.CAMERA) },
-                    label = { Text("Camera") },
-                )
-                FilterChip(
-                    selected = snapshot.mode == "replay",
-                    onClick = { onModeChange(WorkoutMode.REPLAY) },
-                    label = { Text("Replay") },
-                )
-                FilterChip(
-                    selected = snapshot.mode == "mock",
-                    onClick = { onModeChange(WorkoutMode.MOCK) },
-                    label = { Text("Mock") },
-                )
-                Spacer(Modifier.weight(1f))
-                FilterChip(selected = snapshot.isFrontCamera, onClick = onFlipCamera, label = { Text(if (snapshot.isFrontCamera) "Front" else "Back") })
-                FilterChip(selected = false, onClick = onRecalibrate, label = { Text("Recalibrate") })
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Strictness", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                for (level in Strictness.entries) {
-                    FilterChip(
-                        selected = level == strictness,
-                        onClick = { onStrictnessChange(level) },
-                        label = { Text(level.wire) },
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                FilterChip(selected = false, onClick = onDiagnostics, label = { Text("Diagnostics") })
-            }
-            Spacer(Modifier.height(4.dp))
             Text(
-                stringResource(R.string.privacy_notice) + " · " +
+                stringResource(R.string.privacy_notice) + "\n" +
                     stringResource(R.string.general_guidance_notice),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+}
+
+private fun formStatus(snapshot: UiSnapshot): Pair<String, String> = when {
+    snapshot.verdictText == "Correct" -> "Correct" to "Depth and tempo in range."
+    snapshot.verdictText == "Wrong" -> "Wrong" to (snapshot.cueText.ifBlank { "Check your form." })
+    !snapshot.fullBodyInView -> "waiting" to "Confidence too low to judge"
+    else -> "waiting" to "Confidence too low to judge"
+}
+
+@Composable
+private fun ModeSegmented(
+    modes: List<Pair<String, Boolean>>,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.surfaceContainer, RoundedCornerShape(999.dp))
+            .padding(4.dp),
+    ) {
+        modes.forEach { (label, selected) ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (selected) Modifier.background(Color.White, RoundedCornerShape(999.dp))
+                        else Modifier,
+                    )
+                    .clickable { onSelect(label) }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    ),
+                    color = colors.onSurface,
+                )
+            }
         }
     }
 }

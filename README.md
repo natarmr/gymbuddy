@@ -52,7 +52,7 @@ app/src/main/kotlin/com/heracles/coach/
                     SkeletonOverlayView.kt, WorkoutCoordinator.kt
 app/src/main/assets/fixtures/  video1_knees.json (replay)
 app/src/test/       JVM unit tests + fixtures/video1_knees.json
-docs/               Working copy of HERACLES_ANDROID_PLAN.md, phase notes
+docs/               HERACLES_ANDROID_PLAN.md, phase notes, ML_MODELS.md
 tools/              fetch_pose_model.py (dev-only model + SHA-256 manifest)
 ```
 

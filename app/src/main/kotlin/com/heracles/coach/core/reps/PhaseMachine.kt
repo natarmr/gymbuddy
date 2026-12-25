@@ -71,7 +71,7 @@ class PhaseMachine(
     private var maxLeanConsecutive = 0
 
     fun update(
-        kneeAngleDeg: Double,
+        trackedAngleDeg: Double,
         torsoLeanDeg: Double?,
         confidence: Float,
         nowS: Double? = null,
@@ -87,7 +87,7 @@ class PhaseMachine(
         }
         lowConfidenceFrames = 0
 
-        val event = counter.update(kneeAngleDeg, now, angles)
+        val event = counter.update(trackedAngleDeg, now, angles)
 
         if (!baselineCalibrated && counter.state == "up") {
             val started = standingSinceS ?: now.also { standingSinceS = it }
@@ -108,13 +108,13 @@ class PhaseMachine(
             }
             counter.state == "up" -> {
                 bottomSinceS = null
-                if (kneeAngleDeg <= downDeg) RepPhase.DESCENDING else RepPhase.STANDING
+                if (trackedAngleDeg <= downDeg) RepPhase.DESCENDING else RepPhase.STANDING
             }
-            kneeAngleDeg <= downDeg -> {
+            trackedAngleDeg <= downDeg -> {
                 val started = bottomSinceS ?: now.also { bottomSinceS = it }
                 if (now - started >= 0.6) RepPhase.HOLD else RepPhase.BOTTOM
             }
-            lastAngle != null && kneeAngleDeg > lastAngle!! -> {
+            lastAngle != null && trackedAngleDeg > lastAngle!! -> {
                 bottomSinceS = null
                 RepPhase.ASCENDING
             }
@@ -134,7 +134,7 @@ class PhaseMachine(
             peakLeanDeg = maxOf(peakLeanDeg ?: Double.NEGATIVE_INFINITY, torsoLeanDeg)
             maxLeanConsecutive = maxOf(maxLeanConsecutive, leanConsecutiveFrames)
         }
-        lastAngle = kneeAngleDeg
+        lastAngle = trackedAngleDeg
 
         val repPeakLean = peakLeanDeg
         val repMaxLeanStreak = maxLeanConsecutive

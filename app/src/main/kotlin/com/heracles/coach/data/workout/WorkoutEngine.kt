@@ -80,6 +80,11 @@ class WorkoutEngine(
         private set
     var latestRepFeatures: RepFeatures? = null
         private set
+    /** Full angle snapshot of the latest frame, forwarded to cloud verification. */
+    var latestAngles: Map<String, Double> = emptyMap()
+        private set
+    val trackedAngle: String get() = definition.trackedAngle
+    val exerciseStatus: String get() = definition.status.wire
     val cueGeneration: Long get() = cueScheduler.currentGeneration()
 
     fun isCueCurrent(request: CueRequest): Boolean = cueScheduler.isCurrent(request)
@@ -107,13 +112,15 @@ class WorkoutEngine(
         val confidence = if (noPerson) 0f else frame.confidence
         latestConfidence = confidence
         val angles = if (noPerson) emptyMap() else jointAngles(frame.landmarks)
-        val knee = angles["knee"]
+        // Use this exercise's tracked angle (knee / elbow / body_line).
+        val tracked = angles[definition.trackedAngle]
         val lean = angles["torso_lean_deg"]
+        latestAngles = angles
 
-        val assessment = if (knee == null) {
+        val assessment = if (tracked == null) {
             phaseMachine.update(178.0, lean, 0f, now / 1000.0)
         } else {
-            phaseMachine.update(knee, lean, confidence, now / 1000.0, angles)
+            phaseMachine.update(tracked, lean, confidence, now / 1000.0, angles)
         }
         val previousPhase = phase
         phase = assessment.phase
@@ -219,7 +226,7 @@ class WorkoutEngine(
             fps = 0.0, // supplied by camera source
             session = session,
             landmarks = frame.landmarks,
-            joints = Joints(knee, angles["hip"], lean),
+            joints = Joints(angles["knee"], angles["hip"], lean),
             rep = RepState(phaseMachine.count, assessment.phase, lastLastRep),
             cue = CueState(cueText, cueState, now - lastCueShownAtMs),
             latency = LatencyState(

@@ -44,13 +44,19 @@ class SarvamCloudVerifier(
 ) : CloudVerifier {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val cache = LinkedHashMap<String, VerificationResult?>()
+    var queryCount: Int = 0
+        private set
 
     private val systemPrompt = """
-        You are a workout form verifier. Given deterministic rep features computed on-device,
-        respond with ONLY a JSON object with keys: verdict ("Correct" or "Wrong"),
-        whats_right (array of short strings), whats_wrong (array of short strings),
-        correction (one short actionable correction under 10 words, or spoken_cue).
-        Never make medical, diagnostic, or injury-prevention claims.
+        You are a general workout form verifier for basic exercises (squat, bicep-curl,
+        push-up, overhead-press, plank). Given deterministic rep features and ALL locally
+        computed joint angles in degrees, judge using the appropriate angle ranges for the
+        named exercise (knee for squat, elbow for curl/push-up/press, body_line for plank,
+        plus torso_lean_deg and tempo as relevant). Do not assume squat thresholds for
+        other exercises. Respond with ONLY a JSON object with keys:
+        verdict ("Correct" or "Wrong"), whats_right (array of short strings),
+        whats_wrong (array of short strings), correction (one short actionable correction
+        under 10 words, or spoken_cue). Never make medical, diagnostic, or injury-prevention claims.
     """.trimIndent()
 
     override fun verify(request: VerificationRequest): VerificationResult? {
@@ -96,6 +102,7 @@ class SarvamCloudVerifier(
             )
             conn.doOutput = true
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            queryCount++
             if (conn.responseCode !in 200..299) return null
             val response = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val content = runCatching {

@@ -6,11 +6,18 @@ import com.heracles.coach.core.model.RepFeatures
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Deterministic rep numbers only — never frames, video, audio, or API keys. */
+/**
+ * Deterministic rep numbers + full locally computed angle snapshot.
+ * Never contains frames, video, audio, landmarks, or API keys.
+ */
 @Serializable
 data class VerificationRequest(
     val exercise: String,
     val repIndex: Int,
+    val exerciseStatus: String = "VALIDATED",
+    val trackedAngle: String = "knee",
+    /** All locally computed angles in degrees (knee, hip, elbow, body_line, torso_lean_deg, ...). */
+    val angles: Map<String, Float> = emptyMap(),
     val depthDeg: Float,
     val tempoSec: Float,
     val torsoLeanDeg: Float,
@@ -20,22 +27,30 @@ data class VerificationRequest(
     val localVerdict: String,
 ) {
     companion object {
-        fun from(features: RepFeatures, localVerdict: FormVerdict): VerificationRequest =
-            VerificationRequest(
-                exercise = features.exercise,
-                repIndex = features.repIndex,
-                depthDeg = features.depthDeg,
-                tempoSec = features.tempoSec,
-                torsoLeanDeg = features.torsoLeanDeg,
-                kneeDriftDeg = features.kneeDriftDeg,
-                valid = features.valid,
-                confidence = features.confidence,
-                localVerdict = when (localVerdict) {
-                    FormVerdict.Correct -> "Correct"
-                    is FormVerdict.Wrong -> "Wrong:${localVerdict.cue.name}"
-                    FormVerdict.LowConfidence -> "LowConfidence"
-                },
-            )
+        fun from(
+            features: RepFeatures,
+            localVerdict: FormVerdict,
+            angles: Map<String, Double> = emptyMap(),
+            trackedAngle: String = "knee",
+            exerciseStatus: String = "VALIDATED",
+        ): VerificationRequest = VerificationRequest(
+            exercise = features.exercise,
+            repIndex = features.repIndex,
+            exerciseStatus = exerciseStatus,
+            trackedAngle = trackedAngle,
+            angles = angles.mapValues { (_, v) -> v.toFloat() },
+            depthDeg = features.depthDeg,
+            tempoSec = features.tempoSec,
+            torsoLeanDeg = features.torsoLeanDeg,
+            kneeDriftDeg = features.kneeDriftDeg,
+            valid = features.valid,
+            confidence = features.confidence,
+            localVerdict = when (localVerdict) {
+                FormVerdict.Correct -> "Correct"
+                is FormVerdict.Wrong -> "Wrong:${localVerdict.cue.name}"
+                FormVerdict.LowConfidence -> "LowConfidence"
+            },
+        )
     }
 }
 

@@ -17,6 +17,9 @@ class SettingsRepository(private val store: KeyValueStore) {
             sarvamModel = runCatching { SarvamModel.valueOf(store.getString("sarvam_model", "BULBUL_V4_PRO")) }
                 .getOrDefault(SarvamModel.BULBUL_V4_PRO),
             sarvamVoice = store.getString("sarvam_voice", ""),
+            speechPace = store.getFloat("speech_pace", 1.15f).toDouble(),
+            successVoiceTag = store.getString("success_voice_tag", ""),
+            correctionVoiceTag = store.getString("correction_voice_tag", ""),
             cloudVerificationEnabled = store.getBoolean("cloud_verification_enabled", true),
             cloudVerifierEndpoint = store.getString("cloud_verifier_endpoint", BuildConfig.SARVAM_VERIFIER_ENDPOINT),
             cloudVerifierModel = store.getString("cloud_verifier_model", BuildConfig.SARVAM_VERIFIER_MODEL),
@@ -33,6 +36,9 @@ class SettingsRepository(private val store: KeyValueStore) {
         store.putString("sarvam_mode", settings.sarvamMode.name)
         store.putString("sarvam_model", settings.sarvamModel.name)
         store.putString("sarvam_voice", settings.sarvamVoice)
+        store.putFloat("speech_pace", settings.speechPace.toFloat())
+        store.putString("success_voice_tag", settings.successVoiceTag)
+        store.putString("correction_voice_tag", settings.correctionVoiceTag)
         store.putBoolean("cloud_verification_enabled", settings.cloudVerificationEnabled)
         store.putString("cloud_verifier_endpoint", settings.cloudVerifierEndpoint)
         store.putString("cloud_verifier_model", settings.cloudVerifierModel)

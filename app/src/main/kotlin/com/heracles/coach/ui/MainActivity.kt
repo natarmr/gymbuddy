@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onStrictnessChange = { level -> settings = settings.copy(strictness = level) },
+                onExerciseChange = { name -> settings = settings.copy(exercise = name) },
                 onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
                 modifier = Modifier.fillMaxSize(),
             )

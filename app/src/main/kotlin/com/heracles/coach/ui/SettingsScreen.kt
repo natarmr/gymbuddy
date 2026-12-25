@@ -44,6 +44,9 @@ fun SettingsScreen(
     var endpoint by remember { mutableStateOf(BuildConfig.SARVAM_VERIFIER_ENDPOINT) }
     var model by remember { mutableStateOf(BuildConfig.SARVAM_VERIFIER_MODEL) }
     var enabled by remember { mutableStateOf(true) }
+    var pace by remember { mutableStateOf("1.15") }
+    var successVoiceTag by remember { mutableStateOf("") }
+    var correctionVoiceTag by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
     var keyPresent by remember { mutableStateOf(false) }
 
@@ -53,6 +56,9 @@ fun SettingsScreen(
         endpoint = loaded.cloudVerifierEndpoint
         model = loaded.cloudVerifierModel
         enabled = loaded.cloudVerificationEnabled
+        pace = loaded.speechPace.toString()
+        successVoiceTag = loaded.successVoiceTag
+        correctionVoiceTag = loaded.correctionVoiceTag
         keyPresent = loaded.sarvamApiKey.isNotBlank()
     }
 
@@ -97,10 +103,26 @@ fun SettingsScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                "TTS: Bulbul v4 Pro · deterministic cues only.",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
+            OutlinedTextField(
+                value = pace,
+                onValueChange = { pace = it; saved = false },
+                label = { Text("Speech pace (1.15 recommended for workouts)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = successVoiceTag,
+                onValueChange = { successVoiceTag = it; saved = false },
+                label = { Text("Bulbul v4 Pro voice tag — success") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = correctionVoiceTag,
+                onValueChange = { correctionVoiceTag = it; saved = false },
+                label = { Text("Bulbul v4 Pro voice tag — correction") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
             )
             Button(
                 onClick = {
@@ -112,6 +134,9 @@ fun SettingsScreen(
                             cloudVerifierEndpoint = endpoint,
                             cloudVerifierModel = model,
                             sarvamMode = SarvamMode.LIVE_FALLBACK,
+                            speechPace = pace.toDoubleOrNull()?.coerceIn(0.8, 1.5) ?: 1.15,
+                            successVoiceTag = successVoiceTag,
+                            correctionVoiceTag = correctionVoiceTag,
                         )
                     )
                     keyPresent = repository.load().sarvamApiKey.isNotBlank()

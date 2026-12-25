@@ -34,7 +34,8 @@ class SarvamCloudVerifierTest {
                 FakeHttpURLConnection(URL(url), 200, reply) { conn ->
                     calls.incrementAndGet()
                     assertFalse(conn.requestBody().contains("secret-key-not-in-body"))
-                    assertTrue(conn.requestBody().contains("depthDeg"))
+                    assertTrue(conn.requestBody().contains("angles"))
+                    assertTrue(conn.requestBody().contains("squat"))
                     assertFalse(conn.requestBody().contains("landmarks"))
                     assertEquals("secret-key-not-in-body", conn.getRequestProperty("api-subscription-key"))
                 }

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
+import com.heracles.coach.core.model.CueId
 import com.heracles.coach.core.model.FormVerdict
 import com.heracles.coach.core.model.RepPhase
 import com.heracles.coach.data.camera.CameraXSource
@@ -61,6 +62,8 @@ data class UiSnapshot(
     /** 0..1 while a local video is being analyzed; null when idle. */
     val analysisProgress: Float? = null,
     val analysisComplete: Boolean = false,
+    val exercise: String = "squat",
+    val exerciseStatus: String = "VALIDATED",
 )
 
 enum class WorkoutMode { CAMERA, VIDEO, REPLAY, MOCK }
@@ -254,31 +257,41 @@ class WorkoutCoordinator(
             verifiedCueText = null
         }
         tick.cueRequest?.let { request ->
+            // Voice tone/tag depends on the local verdict (success vs correction).
+            val isSuccess = request.cue == CueId.CORRECT
+            val tag = if (isSuccess) settings.successVoiceTag else settings.correctionVoiceTag
+            val speaker = SpeakerId(tag.ifBlank { settings.sarvamVoice })
             // During offline video analysis, camera/no-person cues are HUD-only:
             // hearing "No person detected" over a silent clip is confusing.
             val suppressVoice = mode == WorkoutMode.VIDEO &&
-                (request.cue == com.heracles.coach.core.model.CueId.NO_PERSON ||
-                    request.cue == com.heracles.coach.core.model.CueId.WRONG_CAMERA)
+                (request.cue == CueId.NO_PERSON || request.cue == CueId.WRONG_CAMERA)
             if (!suppressVoice) voiceExecutor.execute {
                 if (!engine.isCueCurrent(request)) return@execute
-                val speaker = SpeakerId(settings.sarvamVoice)
                 // Speak deterministic local cue immediately (cache-first), never block
                 // on cloud network so TTS starts with zero stutter.
                 voiceSpeaker.speak(request.cue, settings.language, speaker)
             }
-            // Background verification only populates HUD/cache for later cues —
-            // it never gates or retries the immediate TTS above.
+            // Background verification sends ALL locally computed angles for this
+            // exercise to the cloud model; it populates HUD/cache for later cues.
             val features = engine.latestRepFeatures
             if (settings.cloudVerificationEnabled && features != null) {
+                val angleSnapshot = engine.latestAngles
+                val tracked = engine.trackedAngle
+                val status = engine.exerciseStatus
+                val verdict = engine.currentVerdict
                 voiceExecutor.execute {
-                    val verification = cloudVerifier.verify(VerificationRequest.from(features, engine.currentVerdict))
-                        ?: return@execute
+                    val verification = cloudVerifier.verify(
+                        VerificationRequest.from(features, verdict, angleSnapshot, tracked, status),
+                    ) ?: return@execute
                     lastVerification = verification
                     verifiedCueText = verification.correction
+                    val correctionSuccess = verification.verdictLabel.equals("Correct", ignoreCase = true)
+                    val correctionTag = if (correctionSuccess) settings.successVoiceTag else settings.correctionVoiceTag
+                    val correctionSpeaker = SpeakerId(correctionTag.ifBlank { settings.sarvamVoice })
                     val key = sarvamTts.cacheKey(verification.correction)
                     val cacheFile = File(context.filesDir, "voice-cache/${key.hashCode()}.wav")
                     if (!cacheFile.exists() && settings.sarvamMode == SarvamMode.LIVE_FALLBACK) {
-                        sarvamTts.synthesize(verification.correction, settings.language, SpeakerId(settings.sarvamVoice), cacheFile)
+                        sarvamTts.synthesize(verification.correction, settings.language, correctionSpeaker, cacheFile)
                     }
                     publishUi()
                 }
@@ -324,6 +337,14 @@ class WorkoutCoordinator(
                 ),
             )
         }
+        engine.diagnosticLog.logEvent(
+            "model_queries",
+            mapOf(
+                "verifier_queries" to cloudVerifier.queryCount,
+                "tts_queries" to sarvamTts.queryCount,
+                "pose_frames" to engine.latencyStats.poseStats().count,
+            ),
+        )
         engine.diagnosticLog.logSnapshot(engine.diagnosticSnapshot(android.os.Build.MODEL, android.os.Build.VERSION.RELEASE))
         return engine.diagnosticLog.toJsonL()
     }
@@ -352,6 +373,8 @@ class WorkoutCoordinator(
             videoFrame = videoFrame,
             analysisProgress = analysisProgress,
             analysisComplete = analysisComplete,
+            exercise = settings.exercise,
+            exerciseStatus = com.heracles.coach.core.exercises.defaultRegistry.select(settings.exercise).status.wire,
             droppedFrames = stats.droppedFrames + (camera?.droppedFrames?.get() ?: 0L),
             modelMissing = modelMissing,
             statusMessage = statusMessage,

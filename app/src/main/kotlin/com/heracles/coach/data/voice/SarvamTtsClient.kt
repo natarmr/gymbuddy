@@ -16,7 +16,7 @@ private data class TtsRequest(
     val model: String,
     val language_code: String,
     val speaker: String? = null,
-    val pace: Double = 1.0,
+    val pace: Double = 1.15,
     val temperature: Double = 0.6,
     val speech_sample_rate: Int = 22050,
     val output_audio_codec: String = "wav",
@@ -37,6 +37,8 @@ class SarvamTtsClient(
 ) {
     private val endpoint = endpoint
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    var queryCount: Int = 0
+        private set
 
     /** Returns an existing cached WAV or synthesizes and caches one on a cache miss. */
     fun synthesize(text: String, language: String, speaker: SpeakerId, cacheFile: File): File? {
@@ -53,6 +55,7 @@ class SarvamTtsClient(
                     language_code = language,
                     speaker = speaker.value.ifBlank { null },
                     speech_sample_rate = settings.sarvamSampleRate,
+                    pace = settings.speechPace,
                 ),
             )
             val conn = connectionFactory(endpoint)
@@ -64,6 +67,7 @@ class SarvamTtsClient(
             conn.setRequestProperty("api-subscription-key", settings.sarvamApiKey)
             conn.doOutput = true
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            queryCount++
             if (conn.responseCode !in 200..299) return null
             val response = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val encoded = json.decodeFromString<TtsResponse>(response).audios.firstOrNull() ?: return null

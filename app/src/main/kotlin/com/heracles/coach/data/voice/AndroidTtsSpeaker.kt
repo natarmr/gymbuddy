@@ -11,6 +11,7 @@ import java.util.Locale
 class AndroidTtsSpeaker(
     context: Context,
     private val onStarted: (Double, VoiceSource) -> Unit = { _, _ -> },
+    private val onLanguageUnavailable: (String) -> Unit = {},
 ) : VoiceSpeaker {
     private var tts: TextToSpeech? = null
     private var ready = false
@@ -55,7 +56,11 @@ class AndroidTtsSpeaker(
     private fun speakNow(text: String, language: String) {
         val engine = tts ?: return
         val locale = runCatching { Locale.forLanguageTag(language) }.getOrDefault(Locale.US)
-        engine.setLanguage(locale)
+        val availability = engine.setLanguage(locale)
+        if (availability != TextToSpeech.LANG_AVAILABLE && availability != TextToSpeech.LANG_COUNTRY_AVAILABLE) {
+            onLanguageUnavailable(language)
+            engine.setLanguage(Locale.US)
+        }
         engine.setSpeechRate(speechRate)
         // QUEUE_ADD avoids flushing mid-phrase if two cues overlap.
         engine.speak(text, TextToSpeech.QUEUE_ADD, null, "cue-${System.nanoTime()}")

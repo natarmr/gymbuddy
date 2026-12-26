@@ -40,7 +40,7 @@ class SpotterCoordinator(
 ) {
     private val appContext = context.applicationContext
     private val store = SpotterStore(File(appContext.filesDir, "spotter"))
-    private val stt = SarvamSttClient(settings.sarvamApiKey, languageCode = settings.language)
+    private val stt = SarvamSttClient(settings.sarvamApiKey, languageCode = "unknown")
     private val tts = CachedVoiceSpeaker(context, settings) { _, _ -> }
     private val voiceTag: SpeakerId get() = SpeakerId(settings.sarvamVoice)
 
@@ -118,7 +118,7 @@ class SpotterCoordinator(
                     }
                 }
                 SpotterState.AWAIT_GO, SpotterState.COUNTING -> {
-                    when (SpotterCommandParser.parseCommand(transcript)) {
+                    when (SpotterCommandParser.parseCommand(transcript, settings.language)) {
                         SpotterVoiceCommand.GO -> if (state == SpotterState.AWAIT_GO) startSet()
                         SpotterVoiceCommand.STOP -> if (state == SpotterState.COUNTING) finishSet(early = true)
                         SpotterVoiceCommand.UNKNOWN -> {
@@ -226,12 +226,40 @@ class SpotterCoordinator(
         publish()
     }
 
-    fun stop() {
+    /** Pause listening when leaving Spotter, preserving workout/config/set state. */
+    fun pause() {
         countingJob?.cancel()
         countdownJob?.cancel()
         capture?.stop()
         capture = null
         tts.stop()
+        if (state == SpotterState.COUNTING) {
+            state = SpotterState.AWAIT_GO
+            currentReps = 0
+            statusMessage = "Say GO to restart set $setIndex."
+        }
+        publish()
+    }
+
+    /** Resume listening with the current state after returning to Spotter. */
+    fun resume() {
+        if (state == SpotterState.IDLE || state == SpotterState.ERROR || state == SpotterState.WORKOUT_DONE) {
+            publish()
+            return
+        }
+        if (capture == null) {
+            start()
+            if (state != SpotterState.LISTENING_CONFIG) {
+                state = if (state == SpotterState.COUNTDOWN) SpotterState.AWAIT_GO else state
+                capture?.silenceTimeoutMs = 400L
+            }
+            statusMessage = if (state == SpotterState.AWAIT_GO) "Say GO to start set $setIndex." else statusMessage
+            publish()
+        }
+    }
+
+    fun stop() {
+        pause()
     }
 
     fun close() {

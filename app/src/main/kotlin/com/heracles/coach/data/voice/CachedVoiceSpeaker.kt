@@ -9,11 +9,12 @@ import com.heracles.coach.core.feedback.CueCatalog
 import com.heracles.coach.core.model.CueId
 import com.heracles.coach.data.settings.AppSettings
 import com.heracles.coach.data.settings.SarvamMode
+import java.io.File
 
 /**
- * VoiceSpeaker order: cached Sarvam WAV from assets/private cache -> Android
- * system TTS fallback -> silent HUD. No network call is made during a workout;
- * live Sarvam synthesis belongs to Phase 4.
+ * VoiceSpeaker order: cached Sarvam WAV (assets or private cache) -> live Sarvam
+ * Bulbul v4 synthesis on cache miss -> Android system TTS -> silent HUD.
+ * Cache key includes model, voice tag, language, sample rate and pace.
  */
 class CachedVoiceSpeaker(
     context: Context,
@@ -24,8 +25,10 @@ class CachedVoiceSpeaker(
     private val cache = HashMap<String, ByteArray?>()
     private val playbackLock = Any()
     private var activeTrack: AudioTrack? = null
+    private val sarvamTts = SarvamTtsClient(settings)
     private val fallback = AndroidTtsSpeaker(context, onStarted)
     private var closed = false
+    val ttsQueryCount: Int get() = sarvamTts.queryCount
 
     override fun speak(cue: CueId, language: String, speaker: SpeakerId) {
         speakText(
@@ -36,7 +39,7 @@ class CachedVoiceSpeaker(
         )
     }
 
-    /** Speaks cloud-verified correction text using cache -> Android TTS fallback. */
+    /** Speaks any short cue or Spotter phrase with the user's selected Sarvam language/voice. */
     fun speakText(
         text: String,
         language: String,
@@ -45,14 +48,19 @@ class CachedVoiceSpeaker(
         assetName: String? = null,
     ) {
         if (closed || settings.sarvamMode == SarvamMode.OFF) return
+        val cacheFile = File(appContext.filesDir, "voice-cache/${cacheKey.hashCode()}.wav")
+        // Try live Sarvam Bulbul synthesis on cache miss (off the caller's thread).
+        if (!cacheFile.exists() && settings.sarvamMode == SarvamMode.LIVE_FALLBACK &&
+            settings.sarvamApiKey.isNotBlank()
+        ) {
+            sarvamTts.synthesize(text, language, speaker, cacheFile)
+        }
         val wav = cache.getOrPut(cacheKey) {
             val assetBytes = assetName?.let { name ->
                 val relative = "voice/$language/${speaker.value.ifBlank { "default" }}/$name"
                 runCatching { appContext.assets.open(relative).use { it.readBytes() } }.getOrNull()
             }
-            assetBytes ?: runCatching {
-                java.io.File(appContext.filesDir, "voice-cache/${cacheKey.hashCode()}.wav").readBytes()
-            }.getOrNull()
+            assetBytes ?: runCatching { cacheFile.readBytes() }.getOrNull()
         }
         if (wav != null && playPcm16Wav(wav)) return
         fallback.speakText(text, language)

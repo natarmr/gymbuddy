@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
                         analysisInProgress && activeWorkout is ActiveWorkout.Video -> confirmExit = true
                         screen != AppScreen.Welcome -> {
                             activeWorkout = ActiveWorkout.None
-                            if (screen == AppScreen.Spotter) spotterCoordinator?.stop()
+                            if (screen == AppScreen.Spotter) spotterCoordinator?.pause()
                             screen = when (screen) {
                                 AppScreen.Spotter, AppScreen.ExerciseGrid -> AppScreen.Welcome
                                 AppScreen.WorkoutOptions, AppScreen.Progress, AppScreen.Settings -> AppScreen.ExerciseGrid
@@ -206,7 +206,10 @@ class MainActivity : ComponentActivity() {
         when (screen) {
             AppScreen.Welcome -> WelcomeScreen(
                 onTrainer = { screen = AppScreen.ExerciseGrid },
-                onSpotter = { screen = AppScreen.Spotter },
+                onSpotter = {
+                    screen = AppScreen.Spotter
+                    if (micGranted) spotterCoordinator?.resume()
+                },
                 onSettings = { screen = AppScreen.LanguageSettings },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -228,7 +231,7 @@ class MainActivity : ComponentActivity() {
                 onStop = { spotterCoordinator?.stopSetManually() },
                 onShowLog = { screen = AppScreen.SpotterLog },
                 onBack = {
-                    spotterCoordinator?.stop()
+                    spotterCoordinator?.pause()
                     screen = AppScreen.Welcome
                 },
                 modifier = Modifier.fillMaxSize(),

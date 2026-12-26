@@ -16,7 +16,7 @@ private data class SttResponse(val transcript: String? = null)
 class SarvamSttClient(
     private val apiKey: String,
     private val endpoint: String = "https://api.sarvam.ai/speech-to-text",
-    private val languageCode: String = "en-IN",
+    private val languageCode: String = "unknown",
     private val connectionFactory: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection },
     private val timeoutMs: Int = 8000,
 ) {
@@ -50,7 +50,7 @@ class SarvamSttClient(
 
     private fun buildMultipart(boundary: String, wav: ByteArray): ByteArray {
         val keyterms = (defaultRegistry.list().flatMap { listOf(it.name, it.displayName()) } +
-            listOf("go", "stop", "reps", "sets", "kg"))
+            listOf("go", "stop", "reps", "sets", "kg", "जाओ", "रुको", "शुरू", "पूरा"))
             .distinct().take(50)
             .joinToString(",", prefix = "[", postfix = "]") { "\"$it\"" }
         val out = ByteArrayOutputStream()

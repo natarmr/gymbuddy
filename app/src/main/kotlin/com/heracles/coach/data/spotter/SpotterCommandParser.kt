@@ -45,10 +45,25 @@ object SpotterCommandParser {
         )
     }
 
-    fun parseCommand(transcript: String): SpotterVoiceCommand {
+    private val GO_WORDS = listOf(
+        "go", "start", "begin", "let's go", "जाओ", "शुरू", "চলো", "শুরু",
+        "શરૂ", "ಪ್ರಾರಂಭಿಸಿ", "തുടങ്ങൂ", "सुरू", "ଆରମ୍ଭ", "ਸ਼ੁਰੂ", "தொடங்கு", "మొదలుపెట్టు",
+    )
+    private val STOP_WORDS = listOf(
+        "stop", "done", "finish", "finished", "that's it", "end",
+        "रुको", "पूरा", "शेष", "থামো", "শেষ", "થામો", "પૂરું",
+        "ನಿಲ್ಲಿಸಿ", "ಮುಗಿದಿದೆ", "നിർത്തൂ", "पूर्ण", "ରୋକ", "ସମ୍ପୂର୍ଣ୍ଣ",
+        "ਰੋਕੋ", "ਪੂਰਾ", "நிறுத்து", "முடிந்தது", "ఆగు", "పూర్తయింది",
+    )
+
+    private fun matchesWord(text: String, token: String): Boolean =
+        if (token.all { it.code < 128 }) Regex("\\b${Regex.escape(token)}\\b").containsMatchIn(text)
+        else text.contains(token)
+
+    fun parseCommand(transcript: String, language: String = "en-IN"): SpotterVoiceCommand {
         val lower = transcript.lowercase()
-        if (Regex("\\b(go|start|begin|let'?s go)\\b").containsMatchIn(lower)) return SpotterVoiceCommand.GO
-        if (Regex("\\b(stop|done|finish|finished|that'?s it|end)\\b").containsMatchIn(lower)) return SpotterVoiceCommand.STOP
+        if (GO_WORDS.any { matchesWord(lower, it) }) return SpotterVoiceCommand.GO
+        if (STOP_WORDS.any { matchesWord(lower, it) }) return SpotterVoiceCommand.STOP
         return SpotterVoiceCommand.UNKNOWN
     }
 

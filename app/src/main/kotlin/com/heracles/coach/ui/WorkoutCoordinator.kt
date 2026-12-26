@@ -23,7 +23,6 @@ import com.heracles.coach.data.pose.PoseSource
 import com.heracles.coach.data.settings.AppSettings
 import com.heracles.coach.data.settings.SarvamMode
 import com.heracles.coach.data.voice.CachedVoiceSpeaker
-import com.heracles.coach.data.voice.SarvamTtsClient
 import com.heracles.coach.data.voice.SpeakerId
 import com.heracles.coach.data.voice.VoiceSpeaker
 import com.heracles.coach.data.workout.WorkoutEngine
@@ -93,7 +92,6 @@ class WorkoutCoordinator(
         engine.recordVoiceStartMs(ms, source)
     }
     private val cloudVerifier = SarvamCloudVerifier(settings)
-    private val sarvamTts = SarvamTtsClient(settings)
     private var lastVerification: VerificationResult? = null
     private var verifiedCueText: String? = null
     private var videoAnalyzer: UploadedVideoAnalyzer? = null
@@ -288,11 +286,8 @@ class WorkoutCoordinator(
                     val correctionSuccess = verification.verdictLabel.equals("Correct", ignoreCase = true)
                     val correctionTag = if (correctionSuccess) settings.successVoiceTag else settings.correctionVoiceTag
                     val correctionSpeaker = SpeakerId(correctionTag.ifBlank { settings.sarvamVoice })
-                    val key = sarvamTts.cacheKey(verification.correction)
-                    val cacheFile = File(context.filesDir, "voice-cache/${key.hashCode()}.wav")
-                    if (!cacheFile.exists() && settings.sarvamMode == SarvamMode.LIVE_FALLBACK) {
-                        sarvamTts.synthesize(verification.correction, settings.language, correctionSpeaker, cacheFile)
-                    }
+                    // Speak the cloud correction with the selected voice/language and cache it.
+                    voiceSpeaker.speakText(verification.correction, settings.language, correctionSpeaker)
                     publishUi()
                 }
             }
@@ -341,7 +336,7 @@ class WorkoutCoordinator(
             "model_queries",
             mapOf(
                 "verifier_queries" to cloudVerifier.queryCount,
-                "tts_queries" to sarvamTts.queryCount,
+                "tts_queries" to voiceSpeaker.ttsQueryCount,
                 "pose_frames" to engine.latencyStats.poseStats().count,
             ),
         )

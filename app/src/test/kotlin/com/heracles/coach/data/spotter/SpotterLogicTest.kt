@@ -43,6 +43,8 @@ class SpotterLogicTest {
         assertEquals(SpotterVoiceCommand.GO, SpotterCommandParser.parseCommand("okay start"))
         assertEquals(SpotterVoiceCommand.STOP, SpotterCommandParser.parseCommand("stop"))
         assertEquals(SpotterVoiceCommand.STOP, SpotterCommandParser.parseCommand("that's it, done"))
+        assertEquals(SpotterVoiceCommand.GO, SpotterCommandParser.parseCommand("जाओ", "hi-IN"))
+        assertEquals(SpotterVoiceCommand.STOP, SpotterCommandParser.parseCommand("रुको", "hi-IN"))
         assertEquals(SpotterVoiceCommand.UNKNOWN, SpotterCommandParser.parseCommand("hmm"))
     }
 

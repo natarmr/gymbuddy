@@ -14,11 +14,12 @@ class AndroidTtsSpeaker(
     private val onLanguageUnavailable: (String) -> Unit = {},
 ) : VoiceSpeaker {
     private var tts: TextToSpeech? = null
+    val isSpeaking: Boolean get() = pending != null || tts?.isSpeaking == true
     private var ready = false
     private var pending: Pair<String, String>? = null
     private var requestStartedMs = 0L
     @Volatile
-    private var speechRate: Float = 1.35f
+    private var speechRate: Float = 1.25f
 
     fun setSpeechRate(rate: Float) {
         speechRate = rate.coerceIn(0.8f, 1.8f)

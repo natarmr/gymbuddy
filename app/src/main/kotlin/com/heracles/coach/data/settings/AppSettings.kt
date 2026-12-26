@@ -32,7 +32,7 @@ data class AppSettings(
     val sarvamVoice: String = "",
     val sarvamSampleRate: Int = 22050,
     /** Workout pacing: slightly faster than default 1.0 so cues finish between reps. */
-    val speechPace: Double = 1.35,
+    val speechPace: Double = 1.25,
     /** Bulbul v4 Pro voice tags (from Sarvam's tag document); blank = model default voice. */
     val successVoiceTag: String = "",
     val correctionVoiceTag: String = "",
@@ -62,7 +62,8 @@ data class AppSettings(
     fun voiceCacheKey(normalizedText: String): String =
         listOf(
             sarvamModel.wire,
-            sarvamVoice.ifBlank { "default" },
+            "voice-v2",
+            sarvamVoice.ifBlank { "server-default" },
             language,
             sarvamSampleRate.toString(),
             speechPace.toString(),

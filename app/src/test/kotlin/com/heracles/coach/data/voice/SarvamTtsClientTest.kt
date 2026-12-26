@@ -14,10 +14,7 @@ import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 
 class SarvamTtsClientTest {
-    private fun fakeWav(): ByteArray {
-        val header = "RIFF".toByteArray() + ByteArray(36) + "data".toByteArray() + ByteArray(4)
-        return header + ByteArray(64)
-    }
+    private fun fakeWav(): ByteArray = com.heracles.coach.data.spotter.VoiceCapture.pcmToWav(ByteArray(64))
 
     @Test
     fun synthesizesAndCachesBulbulV4Audio() {
@@ -46,6 +43,7 @@ class SarvamTtsClientTest {
             assertTrue(capturedBody.contains("\"model\":\"bulbul:v4-pro\""))
             assertTrue(capturedBody.contains("\"language_code\":\"en-IN\""))
             assertEquals("test-key", capturedKey)
+            assertTrue(!capturedBody.contains("\"speaker\""))
             // Cache hit: no additional network call
             client.synthesize("Correct. Push through your heels.", "en-IN", SpeakerId(""), cacheFile)
             assertEquals(1, calls.get())
@@ -69,4 +67,27 @@ class SarvamTtsClientTest {
             dir.deleteRecursively()
         }
     }
+    @Test
+    fun defaultsAreResolvedByServerForEveryModel() {
+        com.heracles.coach.data.settings.SarvamModel.entries.forEach { model ->
+            val client = SarvamTtsClient(AppSettings(sarvamModel = model))
+            assertNull(client.resolveSpeaker(SpeakerId("")))
+            assertEquals("chosen_voice", client.resolveSpeaker(SpeakerId("chosen_voice")))
+        }
+    }
+
+    @Test
+    fun malformedAudioIsNotCachedAndReportsTheProblem() {
+        val dir = Files.createTempDirectory("sarvam-bad-audio").toFile()
+        try {
+            val reply = """{"audios":["${Base64.getEncoder().encodeToString("bad audio".toByteArray())}"]}"""
+            val client = SarvamTtsClient(AppSettings(sarvamApiKey = "key"),
+                connectionFactory = { url -> FakeHttpURLConnection(URL(url), 200, reply) })
+            val file = File(dir, "bad.wav")
+            assertNull(client.synthesize("test", "ml-IN", SpeakerId(""), file))
+            assertTrue(!file.exists())
+            assertTrue(client.lastError.contains("WAV"))
+        } finally { dir.deleteRecursively() }
+    }
+
 }

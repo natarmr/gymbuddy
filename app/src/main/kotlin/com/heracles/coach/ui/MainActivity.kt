@@ -96,6 +96,16 @@ class MainActivity : ComponentActivity() {
                 spotterCoordinator = null
             }
         }
+        DisposableEffect(screen, spotterCoordinator) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (screen == AppScreen.Spotter) {
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) spotterCoordinator?.pause()
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_START && micGranted) spotterCoordinator?.resume()
+                }
+            }
+            lifecycle.addObserver(observer)
+            onDispose { lifecycle.removeObserver(observer) }
+        }
         val micPermissionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { granted ->
@@ -114,7 +124,10 @@ class MainActivity : ComponentActivity() {
                     when {
                         confirmExit -> confirmExit = false
                         diagnosticsText != null -> diagnosticsText = null
-                        screen == AppScreen.SpotterLog -> screen = AppScreen.Spotter
+                        screen == AppScreen.SpotterLog -> {
+                            if (micGranted) spotterCoordinator?.resume()
+                            screen = AppScreen.Spotter
+                        }
                         screen == AppScreen.LanguageSettings -> {
                             settings = settingsRepository.load()
                             screen = AppScreen.Welcome
@@ -232,7 +245,13 @@ class MainActivity : ComponentActivity() {
                     },
                     onGo = { spotterCoordinator?.startSetManually() },
                     onStop = { spotterCoordinator?.stopSetManually() },
-                    onShowLog = { screen = AppScreen.SpotterLog },
+                    onPause = { spotterCoordinator?.pauseSession() },
+                    onResume = { spotterCoordinator?.resumeSession() },
+                    onFinish = { spotterCoordinator?.finishWorkout() },
+                    onShowLog = {
+                        spotterCoordinator?.pause()
+                        screen = AppScreen.SpotterLog
+                    },
                     onBack = {
                         spotterCoordinator?.pause()
                         screen = AppScreen.Welcome
@@ -240,8 +259,11 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                 )
                 AppScreen.SpotterLog -> SpotterLogScreen(
-                    records = SpotterStore(File(context.filesDir, "spotter")).readForDate(java.time.LocalDate.now()),
-                    onBack = { screen = AppScreen.Spotter },
+                    records = SpotterStore(File(context.filesDir, "spotter")).readAll(),
+                    onBack = {
+                        if (micGranted) spotterCoordinator?.resume()
+                        screen = AppScreen.Spotter
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
                 AppScreen.ExerciseGrid -> ExerciseGridScreen(

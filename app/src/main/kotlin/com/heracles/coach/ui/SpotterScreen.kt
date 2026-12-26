@@ -22,6 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +47,9 @@ fun SpotterScreen(
     onStart: () -> Unit,
     onGo: () -> Unit,
     onStop: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onFinish: () -> Unit,
     onShowLog: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -66,7 +72,7 @@ fun SpotterScreen(
                     Text("Voice-controlled counting", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
                 Text(
-                    "Today's log",
+                    "History",
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.primary,
                     modifier = Modifier.clickable(onClick = onShowLog),
@@ -79,6 +85,7 @@ fun SpotterScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .verticalScroll(rememberScrollState())
                     .background(Color(0xFFF6E7C8), RoundedCornerShape(24.dp))
                     .padding(24.dp),
                 contentAlignment = Alignment.Center,
@@ -89,7 +96,7 @@ fun SpotterScreen(
                             Text("Ready to spot", style = MaterialTheme.typography.titleMedium, color = Color(0xFF5A3C06))
                             Spacer(Modifier.height(12.dp))
                             Text(
-                                "Tap the mic, then say your exercise, reps and sets.\nExample: \"Squat, 12 reps, 3 sets, 40 kg\"",
+                                "Tap the mic, then say your workout, sets, reps and weight.\nExample: \"Squats, 2 sets, 30 reps, 25kg\"",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color(0xFF5A3C06),
                                 textAlign = TextAlign.Center,
@@ -103,7 +110,7 @@ fun SpotterScreen(
                             Text("Listening…", style = MaterialTheme.typography.titleMedium, color = Color(0xFF5A3C06))
                             Text(
                                 if (snapshot.transcript.isNotBlank()) "\"${snapshot.transcript}\""
-                                else "Say: squat, 12 reps, 3 sets",
+                                else "Say: squats, 2 sets, 30 reps, 25kg",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color(0xFF5A3C06),
                                 textAlign = TextAlign.Center,
@@ -111,35 +118,55 @@ fun SpotterScreen(
                         }
                         SpotterState.COUNTDOWN -> {
                             Text("Get ready", style = MaterialTheme.typography.titleMedium, color = Color(0xFF5A3C06))
-                            Text("${snapshot.countdown}", style = MaterialTheme.typography.displayLarge, color = Color(0xFF392755))
+                            Text("${snapshot.countdown}", style = MaterialTheme.typography.displayLarge, color = colors.primary)
                             snapshot.config?.let { Text("${it.exercise} · ${it.reps} reps × ${it.sets} sets", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5A3C06)) }
                         }
                         SpotterState.AWAIT_GO -> {
                             Text("Set ${snapshot.setIndex}", style = MaterialTheme.typography.titleMedium, color = Color(0xFF5A3C06))
                             Spacer(Modifier.height(8.dp))
-                            Text("Say GO", style = MaterialTheme.typography.displayLarge, color = Color(0xFF392755))
+                            Text("Say GO", style = MaterialTheme.typography.displayLarge, color = colors.primary)
                             snapshot.config?.let { Text("${it.exercise} · ${it.reps} reps", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5A3C06)) }
                             Spacer(Modifier.height(20.dp))
                             Button(onClick = onGo) { Text("GO") }
                         }
                         SpotterState.COUNTING -> {
-                            Text("${snapshot.currentReps}", style = MaterialTheme.typography.displayLarge, color = Color(0xFF392755))
+                            Text("${snapshot.currentReps}", style = MaterialTheme.typography.displayLarge, color = colors.primary)
                             snapshot.config?.let {
                                 Text("of ${it.reps} reps · set ${snapshot.setIndex}/${it.sets}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5A3C06))
                             }
                             Text("${snapshot.elapsedSec.toInt()}s", style = MaterialTheme.typography.labelMedium, color = Color(0xFF5A3C06))
                             Spacer(Modifier.height(20.dp))
-                            Button(onClick = onStop) { Text("Stop set") }
+                            Text("Say PAUSE, STOP, or FINISH WORKOUT", style = MaterialTheme.typography.bodySmall)
+                            Row {
+                                TextButton(onClick = onPause) { Text("Pause") }
+                                Button(onClick = onStop) { Text("Finish set") }
+                            }
+                        }
+                        SpotterState.PAUSED -> {
+                            Text("Session paused", style = MaterialTheme.typography.headlineMedium)
+                            Text("${snapshot.currentReps} timed reps counted", style = MaterialTheme.typography.bodyMedium)
+                            Text("Say RESUME to continue", style = MaterialTheme.typography.bodyMedium)
+                            Button(onClick = onResume) { Text("Resume") }
+                            TextButton(onClick = onStop) { Text("Finish set") }
+                            TextButton(onClick = onFinish) { Text("Finish workout") }
                         }
                         SpotterState.SET_DONE, SpotterState.WORKOUT_DONE -> {
                             Text(
                                 if (snapshot.state == SpotterState.WORKOUT_DONE) "Workout done" else "Set done",
                                 style = MaterialTheme.typography.displaySmall,
-                                color = Color(0xFF392755),
+                                color = colors.primary,
                             )
-                            Text("Today: ${snapshot.todayRecords.size} sets logged", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF5A3C06))
-                            Spacer(Modifier.height(20.dp))
-                            Button(onClick = onShowLog) { Text("View today's log") }
+                            SessionSummary(snapshot.sessionRecords)
+                            Spacer(Modifier.height(16.dp))
+                            if (snapshot.state == SpotterState.SET_DONE) {
+                                Text("Rest, then say GO for your next set.", style = MaterialTheme.typography.bodyMedium)
+                                Button(onClick = onGo) { Text("Next set") }
+                                TextButton(onClick = onFinish) { Text("Finish workout") }
+                            } else {
+                                Text("Say NEW WORKOUT to begin again.", style = MaterialTheme.typography.bodyMedium)
+                                Button(onClick = onStart) { Text("New workout") }
+                            }
+                            TextButton(onClick = onShowLog) { Text("View saved history") }
                         }
                         SpotterState.ERROR -> {
                             Text(snapshot.statusMessage, style = MaterialTheme.typography.bodyMedium, color = colors.error)
@@ -150,6 +177,12 @@ fun SpotterScreen(
                 }
             }
 
+            if (snapshot.state in listOf(SpotterState.COUNTDOWN, SpotterState.AWAIT_GO)) {
+                Row {
+                    TextButton(onClick = onPause) { Text("Pause") }
+                    TextButton(onClick = onFinish) { Text("Finish workout") }
+                }
+            }
             if (snapshot.statusMessage.isNotBlank() && snapshot.state != SpotterState.ERROR) {
                 Spacer(Modifier.height(8.dp))
                 Text(snapshot.statusMessage, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -172,7 +205,7 @@ private fun MicButton(level: Float, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size((88 * scale).dp)
-            .background(Color(0xFF544171), CircleShape)
+            .background(MaterialTheme.colorScheme.primary, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -197,15 +230,15 @@ fun SpotterLogScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") }
-                Text("Today's log", style = MaterialTheme.typography.displaySmall, color = colors.onSurface)
+                Text("History", style = MaterialTheme.typography.displaySmall, color = colors.onSurface)
             }
             Text("${records.size} sets · ${records.sumOf { it.actualReps }} reps", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(16.dp))
             if (records.isEmpty()) {
-                Text("No sets recorded today.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text("No saved sets yet. Finish your first set to see it here.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(records) { r ->
+                    items(records.sortedByDescending { it.timestampMs }) { r ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -221,14 +254,14 @@ fun SpotterLogScreen(
                                     color = colors.onSurface,
                                 )
                                 Text(
-                                    "Set ${r.setIndex}/${r.totalSets}" +
-                                        (r.weightKg?.let { " · ${it.toInt()} kg" } ?: "") +
+                                    "${r.day} · Set ${r.setIndex}/${r.totalSets} · ${r.durationSec.toInt()}s" +
+                                        (r.weightKg?.let { " · ${it} kg" } ?: "") +
                                         if (r.completedEarly) " · stopped early" else "",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant,
                                 )
                             }
-                            Text("${r.actualReps} reps", style = MaterialTheme.typography.titleMedium, color = colors.primary)
+                            Text("${r.actualReps}/${r.targetReps} timed reps", style = MaterialTheme.typography.titleMedium, color = colors.primary)
                         }
                     }
                 }

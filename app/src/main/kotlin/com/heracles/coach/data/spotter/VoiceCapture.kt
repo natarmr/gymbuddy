@@ -19,6 +19,7 @@ class VoiceCapture(
     private val onLevel: (Float) -> Unit,
     private val onSpeechCaptured: (ByteArray) -> Unit,
     private val onError: (String) -> Unit = {},
+    private val acceptSpeech: () -> Boolean = { true },
 ) {
     private val sampleRate = 16000
     private val chunkBytes = 3200 // 100 ms of 16-bit mono PCM
@@ -65,6 +66,13 @@ class VoiceCapture(
                 while (isActive) {
                     val read = record.read(chunk, 0, chunk.size)
                     if (read <= 0) continue
+                    if (!acceptSpeech()) {
+                        speaking = false
+                        speechMs = 0L
+                        silenceMs = 0L
+                        pcm.reset()
+                        continue
+                    }
                     val rms = rms(chunk, read)
                     onLevel((rms / 3000.0).coerceIn(0.0, 1.0).toFloat())
                     val loud = rms > 350.0

@@ -10,7 +10,7 @@ data class SpotterConfig(
     val rawTranscript: String = "",
 )
 
-enum class SpotterVoiceCommand { GO, STOP, UNKNOWN }
+typealias SpotterVoiceCommand = com.heracles.coach.data.session.SessionCommand
 
 /** Deterministic parsing of spoken Spotter commands — no LLM call needed. */
 object SpotterCommandParser {
@@ -20,7 +20,11 @@ object SpotterCommandParser {
         "eleven" to 11, "twelve" to 12, "fifteen" to 15, "twenty" to 20,
     )
 
-    fun parseConfig(transcript: String): SpotterConfig? {
+    data class ConfigParse(val config: SpotterConfig?, val missing: Set<String>)
+
+    fun parseConfig(transcript: String): SpotterConfig? = parseConfigResult(transcript).config
+
+    fun parseConfigResult(transcript: String): ConfigParse {
         val lower = transcript.lowercase().replace('_', '-')
         val exercise = defaultRegistry.list().firstOrNull { def ->
             val names = listOf(def.name, def.name.replace('-', ' '), def.displayName().lowercase()) + def.aliases
@@ -28,21 +32,26 @@ object SpotterCommandParser {
                 val variants = setOf(token, "$token s", "${token}s")
                 variants.any { Regex("\\b${Regex.escape(it.trim())}\\b").containsMatchIn(lower) }
             }
-        }?.name ?: return null
+        }?.name ?: return ConfigParse(null, setOf("exercise"))
 
-        val reps = extractNumber(lower, listOf("reps", "repetitions", "rep", "count")) ?: 12
-        val sets = extractNumber(lower, listOf("sets", "set")) ?: 3
+        // Spoken order: workout, sets, reps, weight (e.g. "squats, 2 sets, 30 reps, 25kg").
+        val sets = extractNumber(lower, listOf("sets", "set"))
+        val reps = extractNumber(lower, listOf("reps", "repetitions", "rep", "count"))
+        if (sets == null || reps == null) {
+            val missing = buildSet { if (sets == null) add("sets"); if (reps == null) add("reps") }
+            return ConfigParse(null, missing)
+        }
         val weight = Regex("(\\d+(?:\\.\\d+)?)\\s*(?:kg|kilograms?)\\b")
             .findAll(lower)
             .mapNotNull { it.groupValues[1].toFloatOrNull() }
             .firstOrNull { it > 0f }
-        return SpotterConfig(
+        return ConfigParse(SpotterConfig(
             exercise = exercise,
             reps = reps.coerceIn(1, 50),
             sets = sets.coerceIn(1, 20),
             weightKg = weight,
             rawTranscript = transcript,
-        )
+        ), emptySet())
     }
 
     private val GO_WORDS = listOf(
@@ -62,9 +71,24 @@ object SpotterCommandParser {
 
     fun parseCommand(transcript: String, language: String = "en-IN"): SpotterVoiceCommand {
         val lower = transcript.lowercase()
+        if (listOf("finish workout", "end workout", "finish session", "end session").any { matchesWord(lower, it) }) return SpotterVoiceCommand.FINISH
+        if (listOf("pause", "hold on").any { matchesWord(lower, it) }) return SpotterVoiceCommand.PAUSE
+        if (listOf("resume", "continue").any { matchesWord(lower, it) }) return SpotterVoiceCommand.RESUME
+        if (listOf("new workout", "new session").any { matchesWord(lower, it) }) return SpotterVoiceCommand.NEW
+        if (STOP_WORDS.any { matchesWord(lower, it) }) return SpotterVoiceCommand.STOP
         if (GO_WORDS.any { matchesWord(lower, it) }) return SpotterVoiceCommand.GO
         if (STOP_WORDS.any { matchesWord(lower, it) }) return SpotterVoiceCommand.STOP
         return SpotterVoiceCommand.UNKNOWN
+    }
+
+    fun extractCount(text: String, keywords: List<String>): Int? = extractNumber(text.lowercase(), keywords)
+
+    fun extractStandaloneCount(text: String): Int? {
+        val tokenPattern = ("\\d+|" + NUMBER_WORDS.keys.joinToString("|")).toRegex()
+        val matches = tokenPattern.findAll(text.lowercase()).toList()
+        if (matches.size != 1) return null
+        val token = matches.single().value
+        return token.toIntOrNull() ?: NUMBER_WORDS[token]
     }
 
     private fun extractNumber(text: String, keywords: List<String>): Int? {

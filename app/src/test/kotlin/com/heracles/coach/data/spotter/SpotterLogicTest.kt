@@ -20,12 +20,19 @@ class SpotterLogicTest {
     }
 
     @Test
-    fun pushesUpWithDefaults() {
-        val config = SpotterCommandParser.parseConfig("push ups")!!
-        assertEquals("push-up", config.exercise)
-        assertEquals(12, config.reps)
-        assertEquals(3, config.sets)
-        assertNull(config.weightKg)
+    fun parsesNewSetupOrderWithWeight() {
+        val config = SpotterCommandParser.parseConfig("squats, 2 sets, 30 reps, 25kg")!!
+        assertEquals("squat", config.exercise)
+        assertEquals(2, config.sets)
+        assertEquals(30, config.reps)
+        assertEquals(25f, config.weightKg)
+    }
+
+    @Test
+    fun pushesUpAsksForCountsInsteadOfUsingDefaults() {
+        val parsed = SpotterCommandParser.parseConfigResult("push ups")
+        assertNull(parsed.config)
+        assertEquals(setOf("sets", "reps"), parsed.missing)
     }
 
     @Test
@@ -67,4 +74,19 @@ class SpotterLogicTest {
             dir.deleteRecursively()
         }
     }
+    @Test
+    fun missingCountsAreReportedInsteadOfDefaulted() {
+        val missingBoth = SpotterCommandParser.parseConfigResult("squat")
+        assertNull(missingBoth.config)
+        assertEquals(setOf("sets", "reps"), missingBoth.missing)
+
+        val missingReps = SpotterCommandParser.parseConfigResult("squat, 3 sets")
+        assertNull(missingReps.config)
+        assertEquals(setOf("reps"), missingReps.missing)
+
+        val missingSets = SpotterCommandParser.parseConfigResult("squat, 12 reps")
+        assertNull(missingSets.config)
+        assertEquals(setOf("sets"), missingSets.missing)
+    }
+
 }

@@ -25,7 +25,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Cameraswitch
+import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,20 +40,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.camera.view.PreviewView
-import com.heracles.coach.R
 import com.heracles.coach.core.exercises.Strictness
 import com.heracles.coach.core.model.RepPhase
 
-/** Camera session screen matching the reference mockup (Main@2x.png). */
+/** Focused coaching view with secondary controls in a session settings sheet. */
 @Composable
 fun CameraScreen(
     snapshot: UiSnapshot,
@@ -63,6 +65,7 @@ fun CameraScreen(
     onDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showControls by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Surface(modifier = modifier.fillMaxSize(), color = colors.surface) {
         Column(
@@ -81,8 +84,8 @@ fun CameraScreen(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Record form",
-                        style = MaterialTheme.typography.displaySmall,
+                        if (snapshot.mode == "video") "Video review" else "Live trainer",
+                        style = MaterialTheme.typography.titleLarge,
                         color = colors.onSurface,
                     )
                     Text(
@@ -92,43 +95,10 @@ fun CameraScreen(
                         color = colors.onSurfaceVariant,
                     )
                 }
-                Row(
-                    modifier = Modifier
-                        .clickable(onClick = onDiagnostics)
-                        .border(1.dp, colors.outlineVariant, RoundedCornerShape(999.dp))
-                        .background(colors.surface, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        "${snapshot.fps.toInt()} fps · Diagnostics",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                    )
+                IconButton(onClick = { showControls = true }) {
+                    Icon(Icons.Outlined.Tune, contentDescription = "Session settings")
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            // Segmented mode control
-            ModeSegmented(
-                modes = listOf(
-                    "Camera" to (snapshot.mode == "camera"),
-                    "Video" to (snapshot.mode == "video"),
-                    "Replay" to (snapshot.mode == "replay"),
-                    "Mock" to (snapshot.mode == "mock"),
-                ),
-                onSelect = { label ->
-                    onModeChange(
-                        when (label) {
-                            "Camera" -> WorkoutMode.CAMERA
-                            "Video" -> WorkoutMode.VIDEO
-                            "Replay" -> WorkoutMode.REPLAY
-                            else -> WorkoutMode.MOCK
-                        }
-                    )
-                },
-            )
-
             Spacer(Modifier.height(16.dp))
 
             // Dark preview card
@@ -137,7 +107,7 @@ fun CameraScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF1D1B2E)),
+                    .background(Color(0xFF16251F)),
             ) {
                 if (snapshot.mode == "video") {
                     AndroidView(
@@ -166,28 +136,27 @@ fun CameraScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        "Camera preview",
+                        when (snapshot.mode) { "video" -> "VIDEO REVIEW"; "camera" -> "CAMERA"; else -> "DEMO · ${snapshot.mode.uppercase()}" },
                         color = Color.White,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            if (snapshot.phase == RepPhase.PAUSED) "Paused" else "Live",
+                            if (snapshot.phase == RepPhase.PAUSED) "Paused" else if (snapshot.mode == "camera") "Live" else "Review",
                             color = Color.White,
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        Text(
-                            if (snapshot.isFrontCamera) "Front" else "Back",
-                            color = Color(0xFFB3A8E0),
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.clickable(onClick = onFlipCamera),
-                        )
+                        if (snapshot.mode == "camera") {
+                            IconButton(onClick = onFlipCamera) {
+                                Icon(Icons.Outlined.Cameraswitch, contentDescription = "Switch camera", tint = Color.White)
+                            }
+                        }
                     }
                 }
 
                 // Dashed body guide (hidden while showing a decoded video frame)
-                if (snapshot.mode != "video" || snapshot.videoFrame == null) {
-                    val guideColor = if (snapshot.fullBodyInView) Color(0xFF4CAF50) else Color(0xFFB3A8E0)
+                if (snapshot.mode == "camera" && !snapshot.fullBodyInView) {
+                    val guideColor = if (snapshot.fullBodyInView) Color(0xFF4CAF50) else Color(0xFFB7D8C6)
                     Canvas(modifier = Modifier.size(220.dp, 320.dp).align(Alignment.Center)) {
                         val rect = Size(size.width, size.height)
                         drawRoundRect(
@@ -199,7 +168,7 @@ fun CameraScreen(
                         )
                     }
                     Text(
-                        "Stand side-on,\nfull body in frame",
+                        "Step back until your\nwhole body is visible",
                         color = Color(0xFFE8E0EB),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
@@ -279,12 +248,12 @@ fun CameraScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.surfaceContainerLow, RoundedCornerShape(16.dp))
+                    .background(colors.secondaryContainer, RoundedCornerShape(24.dp))
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${snapshot.repCount}", style = MaterialTheme.typography.displayLarge)
+                    Text("${snapshot.repCount}", style = MaterialTheme.typography.headlineLarge)
                     Text("reps", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
                 Box(
@@ -296,7 +265,7 @@ fun CameraScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     val (formLabel, formSub) = formStatus(snapshot)
                     Text(
-                        "Form: $formLabel",
+                        formLabel,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.onSurface,
                     )
@@ -306,59 +275,51 @@ fun CameraScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Strictness pills
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("Strictness", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                for (level in Strictness.entries) {
-                    val selected = level == strictness
-                    Row(
-                        modifier = Modifier
-                            .clickable { onStrictnessChange(level) }
-                            .then(
-                                if (selected) Modifier.background(colors.primary, RoundedCornerShape(999.dp))
-                                else Modifier
-                                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(999.dp))
-                                    .background(colors.surface, RoundedCornerShape(999.dp)),
-                            )
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            level.wire.replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = if (selected) colors.onPrimary else colors.onSurface,
-                        )
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "Recalibrate",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.primary,
-                    modifier = Modifier.clickable(onClick = onRecalibrate),
-                )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = onRecalibrate) { Text("Reset calibration") }
+                TextButton(onClick = onBack) { Text("Back to trainer") }
             }
 
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.privacy_notice) + "\n" +
-                    stringResource(R.string.general_guidance_notice),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
+    if (showControls) {
+        AlertDialog(
+            onDismissRequest = { showControls = false },
+            title = { Text("Session settings") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Coaching strictness", style = MaterialTheme.typography.titleMedium)
+                    Strictness.entries.forEach { level ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onStrictnessChange(level) }) {
+                            RadioButton(selected = level == strictness, onClick = { onStrictnessChange(level) })
+                            Text(level.wire.replaceFirstChar { it.uppercase() })
+                        }
+                    }
+                    Text("Input source", style = MaterialTheme.typography.titleMedium)
+                    ModeSegmented(listOf("Camera" to (snapshot.mode == "camera"), "Video" to (snapshot.mode == "video")), { label ->
+                        showControls = false
+                        onModeChange(if (label == "Camera") WorkoutMode.CAMERA else WorkoutMode.VIDEO)
+                    })
+                    Text("Developer tools", style = MaterialTheme.typography.titleMedium)
+                    Text("${snapshot.fps.toInt()} fps", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { showControls = false; onDiagnostics() }) { Text("View diagnostics") }
+                    Row {
+                        TextButton(onClick = { showControls = false; onModeChange(WorkoutMode.REPLAY) }) { Text("Replay demo") }
+                        TextButton(onClick = { showControls = false; onModeChange(WorkoutMode.MOCK) }) { Text("Mock demo") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showControls = false }) { Text("Done") } },
+        )
+    }
+
 }
 
 private fun formStatus(snapshot: UiSnapshot): Pair<String, String> = when {
-    snapshot.verdictText == "Correct" -> "Correct" to "Depth and tempo in range."
-    snapshot.verdictText == "Wrong" -> "Wrong" to (snapshot.cueText.ifBlank { "Check your form." })
-    !snapshot.fullBodyInView -> "waiting" to "Confidence too low to judge"
-    else -> "waiting" to "Confidence too low to judge"
+    snapshot.verdictText == "Correct" -> "Looking good" to "Keep your movement controlled."
+    snapshot.verdictText == "Wrong" -> "Adjust your form" to (snapshot.cueText.ifBlank { "Check your form." })
+    !snapshot.fullBodyInView -> "Get into position" to "Keep your whole body in view"
+    else -> "Watching your movement" to "Feedback appears when tracking is confident"
 }
 
 @Composable

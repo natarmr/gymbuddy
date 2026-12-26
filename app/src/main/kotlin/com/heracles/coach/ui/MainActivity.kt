@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -203,129 +205,132 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        when (screen) {
-            AppScreen.Welcome -> WelcomeScreen(
-                onTrainer = { screen = AppScreen.ExerciseGrid },
-                onSpotter = {
-                    screen = AppScreen.Spotter
-                    if (micGranted) spotterCoordinator?.resume()
-                },
-                onSettings = { screen = AppScreen.LanguageSettings },
-                modifier = Modifier.fillMaxSize(),
-            )
-            AppScreen.LanguageSettings -> LanguageSettingsScreen(
-                repository = settingsRepository,
-                onBack = {
-                    settings = settingsRepository.load()
-                    screen = AppScreen.Welcome
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-            AppScreen.Spotter -> SpotterScreen(
-                snapshot = spotterSnapshot,
-                onStart = {
-                    if (!micGranted) micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    else spotterCoordinator?.start()
-                },
-                onGo = { spotterCoordinator?.startSetManually() },
-                onStop = { spotterCoordinator?.stopSetManually() },
-                onShowLog = { screen = AppScreen.SpotterLog },
-                onBack = {
-                    spotterCoordinator?.pause()
-                    screen = AppScreen.Welcome
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-            AppScreen.SpotterLog -> SpotterLogScreen(
-                records = SpotterStore(File(context.filesDir, "spotter")).readForDate(java.time.LocalDate.now()),
-                onBack = { screen = AppScreen.Spotter },
-                modifier = Modifier.fillMaxSize(),
-            )
-            AppScreen.ExerciseGrid -> ExerciseGridScreen(
-                exercises = defaultRegistry.list(),
-                selectedExercise = settings.exercise,
-                onSelect = { name ->
-                    settings = settingsRepository.load().copy(exercise = name)
-                    settingsRepository.save(settings)
-                    screen = AppScreen.WorkoutOptions
-                },
-                onBack = { screen = AppScreen.Welcome },
-                modifier = Modifier.fillMaxSize(),
-            )
-            AppScreen.WorkoutOptions -> TrainerHomeScreen(
-                activeTab = HomeTab.TRAINER,
-                statusText = statusText,
-                exerciseName = defaultRegistry.select(settings.exercise).displayName(),
-                onChangeWorkout = { screen = AppScreen.ExerciseGrid },
-                onTabChange = { tab ->
-                    if (tab == HomeTab.PROGRESS) screen = AppScreen.Progress
-                },
-                onUploadTap = { pickVideoLauncher.launch("video/*") },
-                onRecordTap = {
-                    if (cameraGranted) {
-                        screen = AppScreen.Camera
-                        activeWorkout = ActiveWorkout.Camera
-                    } else {
-                        permissionLauncher.launch(Manifest.permission.CAMERA)
-                    }
-                },
-                onClearStatus = { statusText = null },
-                modifier = Modifier.fillMaxSize(),
-            )
-            AppScreen.Camera -> CameraScreen(
-                snapshot = snapshot,
-                strictness = settings.strictness,
-                previewView = previewView,
-                overlayView = overlayView,
-                onBack = {
-                    if (analysisInProgress && activeWorkout is ActiveWorkout.Video) {
-                        confirmExit = true
-                    } else {
-                        leaveWorkout(AppScreen.WorkoutOptions)
-                    }
-                },
-                onFlipCamera = { coordinator?.flipCamera() },
-                onRecalibrate = { coordinator?.recalibrate() },
-                onModeChange = { mode ->
-                    if (analysisInProgress && activeWorkout is ActiveWorkout.Video && mode != WorkoutMode.VIDEO) {
-                        confirmExit = true
-                    } else {
-                        when (mode) {
-                            WorkoutMode.CAMERA -> if (cameraGranted) {
-                                activeWorkout = ActiveWorkout.Camera
-                            } else {
-                                permissionLauncher.launch(Manifest.permission.CAMERA)
-                            }
-                            WorkoutMode.VIDEO -> pickVideoLauncher.launch("video/*")
-                            WorkoutMode.REPLAY -> activeWorkout = ActiveWorkout.Replay
-                            WorkoutMode.MOCK -> activeWorkout = ActiveWorkout.Mock
+        Crossfade(targetState = screen, animationSpec = tween(220), label = "screen") { destination ->
+            when (destination) {
+                AppScreen.Welcome -> WelcomeScreen(
+                    onTrainer = { screen = AppScreen.ExerciseGrid },
+                    onSpotter = {
+                        screen = AppScreen.Spotter
+                        if (micGranted) spotterCoordinator?.resume()
+                    },
+                    onSettings = { screen = AppScreen.LanguageSettings },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                AppScreen.LanguageSettings -> LanguageSettingsScreen(
+                    repository = settingsRepository,
+                    onBack = {
+                        settings = settingsRepository.load()
+                        screen = AppScreen.Welcome
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                AppScreen.Spotter -> SpotterScreen(
+                    snapshot = spotterSnapshot,
+                    onStart = {
+                        if (!micGranted) micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        else spotterCoordinator?.start()
+                    },
+                    onGo = { spotterCoordinator?.startSetManually() },
+                    onStop = { spotterCoordinator?.stopSetManually() },
+                    onShowLog = { screen = AppScreen.SpotterLog },
+                    onBack = {
+                        spotterCoordinator?.pause()
+                        screen = AppScreen.Welcome
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                AppScreen.SpotterLog -> SpotterLogScreen(
+                    records = SpotterStore(File(context.filesDir, "spotter")).readForDate(java.time.LocalDate.now()),
+                    onBack = { screen = AppScreen.Spotter },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                AppScreen.ExerciseGrid -> ExerciseGridScreen(
+                    exercises = defaultRegistry.list(),
+                    selectedExercise = settings.exercise,
+                    onSelect = { name ->
+                        settings = settingsRepository.load().copy(exercise = name)
+                        settingsRepository.save(settings)
+                        screen = AppScreen.WorkoutOptions
+                    },
+                    onBack = { screen = AppScreen.Welcome },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                AppScreen.WorkoutOptions -> TrainerHomeScreen(
+                    activeTab = HomeTab.TRAINER,
+                    statusText = statusText,
+                    exerciseName = defaultRegistry.select(settings.exercise).displayName(),
+                    onChangeWorkout = { screen = AppScreen.ExerciseGrid },
+                    onTabChange = { tab ->
+                        if (tab == HomeTab.PROGRESS) screen = AppScreen.Progress
+                    },
+                    onUploadTap = { pickVideoLauncher.launch("video/*") },
+                    onRecordTap = {
+                        if (cameraGranted) {
+                            screen = AppScreen.Camera
+                            activeWorkout = ActiveWorkout.Camera
+                        } else {
+                            permissionLauncher.launch(Manifest.permission.CAMERA)
                         }
-                    }
-                },
-                onStrictnessChange = { level ->
-                    settings = settings.copy(strictness = level)
-                    settingsRepository.save(settings)
-                },
-                onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
-                modifier = Modifier.fillMaxSize(),
-            )
-            AppScreen.Progress -> ProgressScreen(
-                snapshot = snapshot,
-                onTabChange = { tab ->
-                    if (tab == HomeTab.TRAINER) screen = AppScreen.WorkoutOptions
-                },
-                onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
-                onOpenSettings = { screen = AppScreen.Settings },
-                modifier = Modifier.fillMaxSize(),
-            )
-            AppScreen.Settings -> SettingsScreen(
-                repository = settingsRepository,
-                onBack = {
-                    settings = settingsRepository.load()
-                    screen = AppScreen.Progress
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
+                    },
+                    onClearStatus = { statusText = null },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                AppScreen.Camera -> CameraScreen(
+                    snapshot = snapshot,
+                    strictness = settings.strictness,
+                    previewView = previewView,
+                    overlayView = overlayView,
+                    onBack = {
+                        if (analysisInProgress && activeWorkout is ActiveWorkout.Video) {
+                            confirmExit = true
+                        } else {
+                            leaveWorkout(AppScreen.WorkoutOptions)
+                        }
+                    },
+                    onFlipCamera = { coordinator?.flipCamera() },
+                    onRecalibrate = { coordinator?.recalibrate() },
+                    onModeChange = { mode ->
+                        if (analysisInProgress && activeWorkout is ActiveWorkout.Video && mode != WorkoutMode.VIDEO) {
+                            confirmExit = true
+                        } else {
+                            when (mode) {
+                                WorkoutMode.CAMERA -> if (cameraGranted) {
+                                    activeWorkout = ActiveWorkout.Camera
+                                } else {
+                                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                                }
+                                WorkoutMode.VIDEO -> pickVideoLauncher.launch("video/*")
+                                WorkoutMode.REPLAY -> activeWorkout = ActiveWorkout.Replay
+                                WorkoutMode.MOCK -> activeWorkout = ActiveWorkout.Mock
+                            }
+                        }
+                    },
+                    onStrictnessChange = { level ->
+                        settings = settings.copy(strictness = level)
+                        settingsRepository.save(settings)
+                    },
+                    onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                AppScreen.Progress -> ProgressScreen(
+                    snapshot = snapshot,
+                    onTabChange = { tab ->
+                        if (tab == HomeTab.TRAINER) screen = AppScreen.WorkoutOptions
+                    },
+                    onDiagnostics = { diagnosticsText = coordinator?.diagnosticJson() ?: "No diagnostics yet" },
+                    onOpenSettings = { screen = AppScreen.Settings },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                AppScreen.Settings -> SettingsScreen(
+                    repository = settingsRepository,
+                    onBack = {
+                        settings = settingsRepository.load()
+                        screen = AppScreen.Progress
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
         }
 
         if (confirmExit) {

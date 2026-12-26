@@ -11,18 +11,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.heracles.coach.R
 
-/** Palette and typography from docs/reference/trainer_home.html (ApexForm). */
-val ApexAccent = Color(0xFF9A630A)
+/** Shared warm neutral palette, forest accents, and readable type scale. */
+val ApexAccent = Color(0xFF245C48)
 
 private val ApexLightColors = lightColorScheme(
-    primary = Color(0xFF544171),
+    primary = Color(0xFF245C48),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF6D598A),
-    onPrimaryContainer = Color(0xFFEAD7FF),
+    primaryContainer = Color(0xFFDCECE2),
+    onPrimaryContainer = Color(0xFF163C2D),
     secondary = Color(0xFF645A70),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFEBDDF7),
-    onSecondaryContainer = Color(0xFF6A6076),
+    secondaryContainer = Color(0xFFE5EDE5),
+    onSecondaryContainer = Color(0xFF314D3D),
     tertiary = Color(0xFF636121),
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFB1AE66),
@@ -31,30 +31,34 @@ private val ApexLightColors = lightColorScheme(
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF93000A),
-    background = Color(0xFFFEF8FC),
-    onBackground = Color(0xFF1D1B1E),
-    surface = Color(0xFFFEF8FC),
-    onSurface = Color(0xFF1D1B1E),
+    background = Color(0xFFF7F8F2),
+    onBackground = Color(0xFF202C26),
+    surface = Color(0xFFF7F8F2),
+    onSurface = Color(0xFF202C26),
     surfaceVariant = Color(0xFFE8E0EB),
-    onSurfaceVariant = Color(0xFF4A454E),
+    onSurfaceVariant = Color(0xFF58655D),
     outline = Color(0xFF7B757F),
-    outlineVariant = Color(0xFFCBC4CF),
+    outlineVariant = Color(0xFFDCE2D8),
     inverseSurface = Color(0xFF322F33),
     inverseOnSurface = Color(0xFFF5EFF4),
     inversePrimary = Color(0xFFD4BCF4),
     surfaceDim = Color(0xFFDED8DD),
-    surfaceBright = Color(0xFFFEF8FC),
+    surfaceBright = Color(0xFFF7F8F2),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8F2F7),
-    surfaceContainer = Color(0xFFF2ECF1),
-    surfaceContainerHigh = Color(0xFFECE6EB),
-    surfaceContainerHighest = Color(0xFFE7E1E5),
+    surfaceContainerLow = Color(0xFFEFF2EA),
+    surfaceContainer = Color(0xFFE8EDE3),
+    surfaceContainerHigh = Color(0xFFE2E8DD),
+    surfaceContainerHighest = Color(0xFFDCE3D6),
 )
 
 private val Mulish = FontFamily(Font(R.font.mulish_variable))
 private val InstrumentSans = FontFamily(Font(R.font.instrument_sans_variable))
 
 private val ApexTypography = Typography(
+    headlineLarge = TextStyle(fontFamily = Mulish, fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
+    headlineMedium = TextStyle(fontFamily = Mulish, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontFamily = Mulish, fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontFamily = InstrumentSans, fontSize = 16.sp, lineHeight = 24.sp),
     displaySmall = TextStyle(
         fontFamily = Mulish, fontSize = 28.sp, lineHeight = 34.sp,
         letterSpacing = (-0.25).sp, fontWeight = FontWeight.Medium,

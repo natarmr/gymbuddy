@@ -16,7 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,17 +35,21 @@ fun ProgressScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showDetails by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Box(modifier = modifier.fillMaxSize().background(colors.surface)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(bottom = 96.dp, start = 20.dp, end = 20.dp, top = 24.dp),
+                .padding(bottom = 96.dp)
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, top = 24.dp),
         ) {
             Text("Progress", style = MaterialTheme.typography.displaySmall, color = colors.onSurface)
             Text(
-                "Session summary · local only",
+                "Your latest session, at a glance",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
             )
@@ -49,21 +57,22 @@ fun ProgressScreen(
 
             StatCard("Reps completed", "${snapshot.repCount}")
             Spacer(Modifier.height(12.dp))
-            StatCard("Current phase", snapshot.phase.wire)
-            Spacer(Modifier.height(12.dp))
-            StatCard("Pose latency p95", "${snapshot.poseP95Ms.toInt()} ms")
-            Spacer(Modifier.height(12.dp))
-            StatCard("Dropped frames", "${snapshot.droppedFrames}")
-            Spacer(Modifier.height(12.dp))
-            StatCard("Delegate / resolution", "${snapshot.delegate} · ${snapshot.resolution}")
+            TextButton(onClick = { showDetails = !showDetails }) {
+                Text(if (showDetails) "Hide session details" else "Show session details")
+            }
+            AnimatedVisibility(visible = showDetails) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatCard("Current phase", snapshot.phase.wire)
+                    StatCard("Pose latency p95", "${snapshot.poseP95Ms.toInt()} ms")
+                    StatCard("Dropped frames", "${snapshot.droppedFrames}")
+                    StatCard("Delegate / resolution", "${snapshot.delegate} · ${snapshot.resolution}")
+                    TextButton(onClick = onDiagnostics) { Text("View diagnostics") }
+                }
+            }
 
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onDiagnostics, modifier = Modifier.fillMaxWidth()) {
-                Text("Export diagnostics (redacted)")
-            }
-            Spacer(Modifier.height(12.dp))
             Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                Text("Sarvam settings")
+                Text("Coaching settings")
             }
             Spacer(Modifier.height(16.dp))
             Text(

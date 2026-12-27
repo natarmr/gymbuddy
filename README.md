@@ -1,61 +1,28 @@
-# Heracles Workout Coach (Android)
+# Ascend
 
-Native Android workout form coach from `HERACLES_ANDROID_PLAN.md`: camera-only, on-device pose detection, deterministic Correct / Wrong rules, and cached Sarvam Bulbul TTS for short corrections. No generative AI in the grading loop.
+**Ascend** is a native Android workout app that coaches your form from the camera or a video, and counts your sets hands-free by voice. Everything runs on your phone — no video leaves the device.
 
-## Status
+- **Trainer:** pick one of 16 basic workouts, film a set (or upload a clip), and get on-device pose tracking, a **Correct / Wrong** verdict, and one short spoken correction after each rep.
+- **Spotter:** say *"Squats, 2 sets, 30 reps, 25kg"*, hear a 3-second countdown, say *"Go"*, and get counted out loud through every set, with your reps and weight saved to a daily log.
 
-- **Phase 1 (done):** standalone Gradle/Android project, pure Kotlin domain port from Heracles, JVM unit tests including the `video1_knees.json` replay fixture, redacted diagnostics, and minimal Compose foundation screen.
-- **Phase 2 (done):** CameraX keep-latest pipeline, MediaPipe PoseLandmarker Lite with delegate ladder + SHA-256 model verification, dynamic resolution, OpenGL skeleton overlay, mock/replay pose sources, pure `WorkoutEngine` orchestrator, and functional Compose HUD (styling pending UI references).
-- Phase 3 (live grading tuning), Phase 4 (Sarvam cached voice), and Phase 5 (device benchmarking/release) follow in this repository.
+See the **[User Guide](docs/USER_GUIDE.md)** for [Trainer](docs/USER_GUIDE.md#trainer), [Spotter](docs/USER_GUIDE.md#spotter), [Language & voice settings](docs/USER_GUIDE.md#language--voice-settings), and [Privacy & safety](docs/USER_GUIDE.md#privacy--safety).
 
-## Constraints
+## How Sarvam products are used
 
-| Item | Decision |
+| Sarvam product | What Ascend does with it |
 |---|---|
-| Platform | Native Android, Kotlin, Jetpack Compose UI + OpenGL pose overlay (Phase 2) |
-| Pose model | Open / MediaPipe BlazePose `PoseLandmarker` Lite only; never Snapseed/TFLite weights |
-| ML grading | Deterministic geometry + rules only; **no LLM** |
-| Sarvam role | **Bulbul TTS only** (`bulbul:v4-flash` preferred); static phrase pack, live calls only on cache miss |
-| Network in hot loop | None; cached voice, pose, grading, and HUD work offline |
-| v1 scope | Squat `VALIDATED`; curl / push-up / press / plank `EXPERIMENTAL` |
-| Health claims | General form guidance only — no diagnosis, treatment, or injury prevention |
+| **Bulbul v4 Pro** (TTS) | Speaks short form corrections, Spotter rep counts, and "Go"/"Set done". Voice, language, and pace are selectable; WAVs are cached so most cues play offline. |
+| **Saaras v4** (STT) | Transcribes Spotter voice setup and "Go"/"Stop" commands. Audio is transcribed on demand and not stored. |
+| **Token Factory — `deepseekv4.1-flash-1214`** | Optionally verifies a completed rep from local angles only (e.g. elbow/body-line/head height for push-ups, knee/hip/torso lean for squats) and returns structured JSON with what was right, what was wrong, and one correction. Never receives frames or video, and never blocks the rep counter. |
 
-## Build & test
+Your Sarvam key is kept in `.env` locally (gitignored) and stored encrypted on-device; it is never committed or printed in diagnostics. See [Powered by Sarvam](docs/USER_GUIDE.md#language--voice-settings).
+
+## Build (dev)
+
+Requires JDK 21 and the Android SDK (`local.properties`):
 
 ```bash
-export JAVA_HOME=<JDK 21>
-export ANDROID_HOME=<Android SDK root>
-./gradlew :app:testDebugUnitTest
-./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-`local.properties` (`sdk.dir=...`) is gitignored. No API keys or `.env` files are committed; the Sarvam key is excluded from `AppSettings.toString()`/`safeMap()` and will be stored in `EncryptedSharedPreferences` on Android.
-
-## Structure
-
-```text
-app/src/main/kotlin/com/heracles/coach/
-  core/model/       Contract.kt, RepState.kt, FormVerdict.kt
-  core/angles/      AngleMath.kt, OneEuroFilter.kt
-  core/exercises/   ExerciseDefinition.kt, ExerciseRegistry.kt
-  core/reps/        RepCounter.kt, RepEvent.kt, PhaseMachine.kt
-  core/feedback/    FormRules.kt, CueCatalog.kt, CuePolicy.kt
-  data/settings/    AppSettings.kt, KeyValueStore.kt
-  data/metrics/     LatencyStats.kt, DiagnosticLog.kt
-  data/voice/       VoiceSpeaker.kt
-  data/camera/      CameraXSource.kt, YuvToRgbaConverter.kt
-  data/pose/        PoseFrame.kt, PoseSource.kt, MediaPipePoseSource.kt,
-                    ModelAssetManager.kt, MockPoseSource.kt, ReplayPoseSource.kt,
-                    SyntheticPoseFactory.kt, PoseConnections.kt
-  data/workout/     WorkoutEngine.kt
-  ui/               MainActivity.kt, CameraScreen.kt, WorkoutsScreen.kt,
-                    SkeletonOverlayView.kt, WorkoutCoordinator.kt
-app/src/main/assets/fixtures/  video1_knees.json (replay)
-app/src/test/       JVM unit tests + fixtures/video1_knees.json
-docs/               HERACLES_ANDROID_PLAN.md, phase notes, ML_MODELS.md
-tools/              fetch_pose_model.py (dev-only model + SHA-256 manifest)
-```
-
-## Licensing / attribution
-
-Pure domain logic ported from [Heracles](https://github.com/natarmr/heracles) (MIT, Copyright (c) 2026 natarmr). See `NOTICE.md`. No vendor `.tflite`/`.task` binaries or Snapseed assets are committed.
+For model/query details see [docs/ML_MODELS.md](docs/ML_MODELS.md); for the full specification see [docs/HERACLES_ANDROID_PLAN.md](docs/HERACLES_ANDROID_PLAN.md).

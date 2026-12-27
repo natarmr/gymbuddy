@@ -67,7 +67,7 @@ fun CameraScreen(
 ) {
     var showControls by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    Surface(modifier = modifier.fillMaxSize(), color = colors.surface) {
+    SoftLightSurface(modifier) {
         Column(
             modifier = Modifier
                 .statusBarsPadding()
@@ -79,7 +79,7 @@ fun CameraScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                 }
                 Column(modifier = Modifier.weight(1f)) {

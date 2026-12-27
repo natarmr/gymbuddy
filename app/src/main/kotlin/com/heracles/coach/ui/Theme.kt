@@ -2,6 +2,11 @@ package com.heracles.coach.ui
 
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -85,6 +90,19 @@ private val ApexTypography = Typography(
 
 @Composable
 fun ApexFormTheme(content: @Composable () -> Unit) {
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val activity = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
+                .filterIsInstance<Activity>().firstOrNull()
+            activity?.window?.let { window ->
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = true
+                    isAppearanceLightNavigationBars = true
+                }
+            }
+        }
+    }
     androidx.compose.material3.MaterialTheme(
         colorScheme = ApexLightColors,
         typography = ApexTypography,

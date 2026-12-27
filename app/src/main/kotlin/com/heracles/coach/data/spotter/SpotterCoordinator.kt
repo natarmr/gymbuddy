@@ -68,8 +68,9 @@ class SpotterCoordinator(
     private var countdown = 0
     private var elapsedSec = 0.0
     private var sessionId = ""
-    private var pendingConfig: SpotterConfig? = null
-    private var pendingMissing = emptySet<String>()
+    private val setupDialogue = SpotterSetupDialogue()
+    private val speechMutex = kotlinx.coroutines.sync.Mutex()
+    private var lastSetupPrompt = ""
     private val setClock = com.heracles.coach.data.session.ActiveSetClock { SystemClock.elapsedRealtime() }
     private var pausedFrom = SpotterState.AWAIT_GO
     private var generation = 0
@@ -97,6 +98,8 @@ class SpotterCoordinator(
         countdownJob?.cancel()
         generation++
         config = null
+        setupDialogue.reset()
+        lastSetupPrompt = ""
         sessionId = ""
         currentReps = 0
         setIndex = 0
@@ -120,95 +123,67 @@ class SpotterCoordinator(
                 capture = null
                 publish()
             } },
-        ).also { it.silenceTimeoutMs = 500L; it.start() }
+        ).also { it.silenceTimeoutMs = 1000L; it.start() }
     }
 
     private fun handleSpeech(wav: ByteArray) {
         val requestGeneration = generation
         scope.launch {
-            val text = withContext(Dispatchers.IO) { stt.transcribe(wav) }
-            if (requestGeneration != generation || capture == null) return@launch
-            transcript = text ?: ""
-            if (state == SpotterState.LISTENING_CONFIG && pendingMissing.isNotEmpty()) {
-                val completed = completePendingConfig(transcript)
-                if (completed != null) {
-                    pendingConfig = null
-                    pendingMissing = emptySet()
-                    beginWorkout(completed)
-                    publish()
-                    return@launch
-                }
-                statusMessage = "I still need ${pendingMissing.joinToString(" and ")}. Please say the number and label it, like 3 sets or 12 reps."
-                say(statusMessage)
-                publish()
-                return@launch
-            }
-            val command = SpotterCommandParser.parseCommand(transcript, settings.language)
-            when (command) {
-                SpotterVoiceCommand.FINISH -> { finishWorkout(); return@launch }
-                SpotterVoiceCommand.PAUSE -> { pauseSession(); return@launch }
-                SpotterVoiceCommand.RESUME -> { resumeSession(); return@launch }
-                SpotterVoiceCommand.NEW -> if (state == SpotterState.WORKOUT_DONE) { start(); return@launch }
-                else -> Unit
-            }
-            when (state) {
-                SpotterState.LISTENING_CONFIG -> {
-                    val parsed = SpotterCommandParser.parseConfigResult(transcript)
-                    if (parsed.config != null) {
-                        beginWorkout(parsed.config)
-                    } else if (parsed.missing.contains("exercise")) {
-                        statusMessage = "I couldn't identify that workout. Say the exercise, number of sets, and reps per set."
-                        say(statusMessage)
-                    } else {
-                        pendingConfig = inferPartialConfig(transcript)
-                        pendingMissing = parsed.missing
-                        statusMessage = "I heard ${parsed.missing.joinToString(" and ")}. Please say ${parsed.missing.joinToString(" and ")}."
-                        say(statusMessage)
-                    }
-                }
-                SpotterState.AWAIT_GO, SpotterState.SET_DONE -> if (command == SpotterVoiceCommand.GO) startSetManually()
-                SpotterState.COUNTING -> if (command == SpotterVoiceCommand.STOP) finishSet(true)
-                SpotterState.PAUSED -> when (command) {
-                    SpotterVoiceCommand.GO -> resumeSession()
-                    SpotterVoiceCommand.STOP -> stopSetManually()
+            speechMutex.lock()
+            try {
+                val text = withContext(Dispatchers.IO) { stt.transcribe(wav) }
+                if (requestGeneration != generation || capture == null) return@launch
+                transcript = text ?: ""
+                val command = SpotterCommandParser.parseCommand(transcript, settings.language)
+                when (command) {
+                    SpotterVoiceCommand.FINISH -> { finishWorkout(); return@launch }
+                    SpotterVoiceCommand.PAUSE -> { pauseSession(); return@launch }
+                    SpotterVoiceCommand.RESUME -> { resumeSession(); return@launch }
+                    SpotterVoiceCommand.NEW -> if (state == SpotterState.WORKOUT_DONE) { start(); return@launch }
                     else -> Unit
                 }
-                else -> Unit
-            }
-            publish()
+                when (state) {
+                    SpotterState.LISTENING_CONFIG -> {
+                        if (transcript.isBlank()) {
+                            statusMessage = "No clear speech came through. Please try again."
+                        } else {
+                            val draft = setupDialogue.accept(transcript)
+                            val parsed = draft.configOrNull()
+                            if (parsed != null) {
+                                beginWorkout(parsed)
+                            } else {
+                                val heard = buildList {
+                                    draft.exercise?.let { add(it.replace('-', ' ')) }
+                                    draft.sets?.let { add("$it sets") }
+                                    draft.reps?.let { add("$it reps") }
+                                    draft.weightKg?.let { add("$it kg") }
+                                }.joinToString(" · ")
+                                val prompt = "Please say ${draft.missing.joinToString(" and ")}."
+                                statusMessage = (if (heard.isNotBlank()) "Heard: $heard. " else "") + prompt
+                                if (lastSetupPrompt != prompt) {
+                                    say(prompt)
+                                    lastSetupPrompt = prompt
+                                }
+                            }
+                        }
+                    }
+                    SpotterState.AWAIT_GO, SpotterState.SET_DONE -> if (command == SpotterVoiceCommand.GO) startSetManually()
+                    SpotterState.COUNTING -> if (command == SpotterVoiceCommand.STOP) finishSet(true)
+                    SpotterState.PAUSED -> when (command) {
+                        SpotterVoiceCommand.GO -> resumeSession()
+                        SpotterVoiceCommand.STOP -> stopSetManually()
+                        else -> Unit
+                    }
+                    else -> Unit
+                }
+                publish()
+            } finally { speechMutex.unlock() }
         }
-    }
-
-    private fun inferPartialConfig(text: String): SpotterConfig? {
-        val exercise = com.heracles.coach.core.exercises.defaultRegistry.list().firstOrNull { def ->
-            (listOf(def.name, def.name.replace('-', ' '), def.displayName().lowercase()) + def.aliases)
-                .any { token -> Regex("\\b${Regex.escape(token.trim())}\\b").containsMatchIn(text.lowercase()) }
-        }?.name ?: return null
-        val sets = SpotterCommandParser.extractCount(text, listOf("sets", "set"))
-        val reps = SpotterCommandParser.extractCount(text, listOf("reps", "repetitions", "rep", "count"))
-        return SpotterConfig(exercise, reps ?: 0, sets ?: 0, rawTranscript = text)
-    }
-
-    private fun completePendingConfig(text: String): SpotterConfig? {
-        val pending = pendingConfig ?: return null
-        val count = SpotterCommandParser.extractStandaloneCount(text) ?: return null
-        val isSetReply = text.contains("set", ignoreCase = true)
-        val isRepReply = text.contains("rep", ignoreCase = true) || text.contains("count", ignoreCase = true)
-        val fillSets = "sets" in pendingMissing && (isSetReply || (!isRepReply && pendingMissing.size == 1))
-        val fillReps = "reps" in pendingMissing && (isRepReply || (!isSetReply && pendingMissing.size == 1))
-        if (!fillSets && !fillReps) return null
-        val updated = pending.copy(sets = if (fillSets) count else pending.sets, reps = if (fillReps) count else pending.reps)
-        val remaining = pendingMissing - (if (fillSets) "sets" else "reps")
-        pendingConfig = updated
-        pendingMissing = remaining
-        if (remaining.isNotEmpty()) return null
-        return updated
     }
 
     private fun beginWorkout(parsed: SpotterConfig) {
         config = parsed
-        pendingConfig = null
-        pendingMissing = emptySet()
+        setupDialogue.reset()
         sessionId = UUID.randomUUID().toString()
         setIndex = 1
         state = SpotterState.COUNTDOWN

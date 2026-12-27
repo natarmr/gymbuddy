@@ -17,42 +17,55 @@ object SpotterCommandParser {
     private val NUMBER_WORDS = mapOf(
         "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5,
         "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9, "ten" to 10,
-        "eleven" to 11, "twelve" to 12, "fifteen" to 15, "twenty" to 20,
+        "eleven" to 11, "twelve" to 12, "thirteen" to 13, "fourteen" to 14,
+        "fifteen" to 15, "sixteen" to 16, "seventeen" to 17, "eighteen" to 18,
+        "nineteen" to 19, "twenty" to 20, "thirty" to 30, "forty" to 40, "fifty" to 50,
     )
+    private val numberPattern = "(?:twenty|thirty|forty)(?:[ -]+(?:one|two|three|four|five|six|seven|eight|nine))|" +
+        "\\d+|" + NUMBER_WORDS.keys.joinToString("|")
+    private val units = "sets?|reps?|repetitions?|count|kg|kilograms?|kilos?"
 
     data class ConfigParse(val config: SpotterConfig?, val missing: Set<String>)
 
     fun parseConfig(transcript: String): SpotterConfig? = parseConfigResult(transcript).config
 
     fun parseConfigResult(transcript: String): ConfigParse {
-        val lower = transcript.lowercase().replace('_', '-')
-        val exercise = defaultRegistry.list().firstOrNull { def ->
-            val names = listOf(def.name, def.name.replace('-', ' '), def.displayName().lowercase()) + def.aliases
-            names.any { token ->
-                val variants = setOf(token, "$token s", "${token}s")
-                variants.any { Regex("\\b${Regex.escape(it.trim())}\\b").containsMatchIn(lower) }
-            }
-        }?.name ?: return ConfigParse(null, setOf("exercise"))
+        val draft = parseDraft(transcript)
+        return ConfigParse(draft.configOrNull(), draft.missing)
+    }
 
-        // Spoken order: workout, sets, reps, weight (e.g. "squats, 2 sets, 30 reps, 25kg").
-        val sets = extractNumber(lower, listOf("sets", "set"))
-        val reps = extractNumber(lower, listOf("reps", "repetitions", "rep", "count"))
-        if (sets == null || reps == null) {
-            val missing = buildSet { if (sets == null) add("sets"); if (reps == null) add("reps") }
-            return ConfigParse(null, missing)
-        }
-        val weight = Regex("(\\d+(?:\\.\\d+)?)\\s*(?:kg|kilograms?)\\b")
-            .findAll(lower)
-            .mapNotNull { it.groupValues[1].toFloatOrNull() }
-            .firstOrNull { it > 0f }
-        return ConfigParse(SpotterConfig(
+    fun parseDraft(transcript: String): SpotterSetupDraft {
+        val lower = normalize(transcript)
+        val exercise = defaultRegistry.list().firstOrNull { def ->
+            val names = listOf(def.name, def.name.replace('-', ' '), def.displayName().lowercase()) + def.aliases +
+                if (def.name == "squat") listOf("squars") else emptyList()
+            names.any { token ->
+                listOf(token, "$token s", "${token}s").any {
+                    Regex("\\b${Regex.escape(it.trim())}\\b").containsMatchIn(lower)
+                }
+            }
+        }?.name
+        val weight = Regex("(?<![\\d.\\-])(\\d+(?:\\.\\d+)?)\\s*(?:kg|kilograms?|kilos?)\\b")
+            .find(lower)?.groupValues?.get(1)?.toFloatOrNull()?.takeIf { it > 0 && it.isFinite() }
+        return SpotterSetupDraft(
             exercise = exercise,
-            reps = reps.coerceIn(1, 50),
-            sets = sets.coerceIn(1, 20),
+            sets = extractCount(lower, listOf("sets", "set"))?.takeIf { it in 1..20 },
+            reps = extractCount(lower, listOf("reps", "repetitions", "rep", "count"))?.takeIf { it in 1..50 },
             weightKg = weight,
             rawTranscript = transcript,
-        ), emptySet())
+        )
     }
+
+    private fun normalize(text: String): String = text.lowercase().replace('_', '-')
+        .map { char -> if (char.isDigit()) char.digitToInt().digitToChar() else char }.joinToString("")
+
+    private fun numberValue(token: String): Int? = token.toIntOrNull()
+        ?: NUMBER_WORDS[token]
+        ?: token.split(Regex("[ -]+")).takeIf { it.size == 2 }?.let { parts ->
+            val tens = NUMBER_WORDS[parts[0]] ?: return@let null
+            val ones = NUMBER_WORDS[parts[1]] ?: return@let null
+            (tens + ones).takeIf { tens in listOf(20, 30, 40) && ones in 1..9 }
+        }
 
     private val GO_WORDS = listOf(
         "go", "start", "begin", "let's go", "जाओ", "शुरू", "চলো", "শুরু",
@@ -81,29 +94,25 @@ object SpotterCommandParser {
         return SpotterVoiceCommand.UNKNOWN
     }
 
-    fun extractCount(text: String, keywords: List<String>): Int? = extractNumber(text.lowercase(), keywords)
-
-    fun extractStandaloneCount(text: String): Int? {
-        val tokenPattern = ("\\d+|" + NUMBER_WORDS.keys.joinToString("|")).toRegex()
-        val matches = tokenPattern.findAll(text.lowercase()).toList()
-        if (matches.size != 1) return null
-        val token = matches.single().value
-        return token.toIntOrNull() ?: NUMBER_WORDS[token]
+    fun extractCount(text: String, keywords: List<String>): Int? {
+        val normalized = normalize(text)
+        val labels = keywords.joinToString("|") { Regex.escape(it) }
+        val before = Regex("(?<![\\w.\\-])($numberPattern)\\s*(?:$labels)\\b")
+        // Do not steal a rep count for an unnumbered 'sets' label, or a weight for reps.
+        val after = Regex("\\b(?:$labels)\\s*[:=]?\\s*($numberPattern)\\b(?!\\s*(?:$units)\\b)")
+        val followedByUnit = Regex("^(?:$numberPattern)\\s*(?:$units)\\b")
+        val reverseMatches = after.findAll(normalized).filterNot { match ->
+            followedByUnit.containsMatchIn(normalized.substring(match.groups[1]!!.range.first))
+        }
+        val matches = before.findAll(normalized).toList() + reverseMatches.toList()
+        val values = matches.map { numberValue(it.groupValues[1]) }
+        return values.takeIf { it.isNotEmpty() && it.none { value -> value == null } }
+            ?.filterNotNull()?.distinct()?.singleOrNull()
     }
 
-    private fun extractNumber(text: String, keywords: List<String>): Int? {
-        for (key in keywords) {
-            val pattern = Regex("(\\d+|${NUMBER_WORDS.keys.joinToString("|")})\\s*(?:$key)\\b")
-            pattern.find(text)?.let { match ->
-                val token = match.groupValues[1]
-                return token.toIntOrNull() ?: NUMBER_WORDS[token]
-            }
-            val reverse = Regex("\\b(?:$key)\\s*(\\d+|${NUMBER_WORDS.keys.joinToString("|")})\\b")
-            reverse.find(text)?.let { match ->
-                val token = match.groupValues[1]
-                return token.toIntOrNull() ?: NUMBER_WORDS[token]
-            }
-        }
-        return null
+    fun extractStandaloneCount(text: String): Int? {
+        val normalized = normalize(text).trim().trimEnd('.', '!', '?')
+        return Regex("^(?:please\\s+)?($numberPattern)(?:\\s+please)?$")
+            .matchEntire(normalized)?.groupValues?.get(1)?.let(::numberValue)
     }
 }

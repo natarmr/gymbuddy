@@ -44,7 +44,7 @@ fun ExerciseGridScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier = modifier.fillMaxSize(), color = colors.surface) {
+    SoftLightSurface(modifier) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

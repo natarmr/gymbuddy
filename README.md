@@ -5,6 +5,10 @@
 - **Trainer:** pick one of 16 basic workouts, film a set (or upload a clip), and get on-device pose tracking, a **Correct / Wrong** verdict, and one short spoken correction after each rep.
 - **Spotter:** say *"Squats, 2 sets, 30 reps, 25kg"*, hear a 3-second countdown, say *"Go"*, and get counted out loud through every set, with your reps and weight saved to a daily log.
 
+## Install on Android
+
+**[Download Ascend APK](https://github.com/natarmr/gymbuddy/releases/download/v0.1.0/ascend-debug.apk)** (Android 9+, ~141 MB) — or browse [all releases](https://github.com/natarmr/gymbuddy/releases). Open the downloaded file on your phone and allow installation from your browser/files app. Grant camera/microphone permissions when prompted.
+
 See the **[User Guide](docs/USER_GUIDE.md)** for [Trainer](docs/USER_GUIDE.md#trainer), [Spotter](docs/USER_GUIDE.md#spotter), [Language & voice settings](docs/USER_GUIDE.md#language--voice-settings), and [Privacy & safety](docs/USER_GUIDE.md#privacy--safety).
 
 ## How Sarvam products are used

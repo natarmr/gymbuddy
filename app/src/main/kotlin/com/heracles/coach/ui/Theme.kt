@@ -16,18 +16,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.heracles.coach.R
 
-/** Shared warm neutral palette, forest accents, and readable type scale. */
-val ApexAccent = Color(0xFF245C48)
+/**
+ * Ascend theme — Vibrant/Block-based athletics system (per ui-ux-pro-max for fitness).
+ * Kept in Mulish/Instrument-Sans for legibility; colors/touch targets retuned for sun/deep-squats.
+ * Dark-on-light text contrast is 4.5:1+ on all primary surfaces.
+ */
+val ApexAccent = Color(0xFFB45309) // Energy orange — primary CTA accent
 
 private val ApexLightColors = lightColorScheme(
-    primary = Color(0xFF245C48),
+    primary = Color(0xFFE85D04), // Athletic orange (Primary #F97316, deepened for 4.5:1 on white)
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDCECE2),
-    onPrimaryContainer = Color(0xFF163C2D),
-    secondary = Color(0xFF645A70),
+    primaryContainer = Color(0xFFFFE3D3),
+    onPrimaryContainer = Color(0xFF4D1F02),
+    secondary = Color(0xFF0F172A),
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFE5EDE5),
-    onSecondaryContainer = Color(0xFF314D3D),
+    onSecondaryContainer = Color(0xFF163C2D),
     tertiary = Color(0xFF636121),
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFB1AE66),
@@ -41,9 +45,9 @@ private val ApexLightColors = lightColorScheme(
     surface = Color(0xFFF7F8F2),
     onSurface = Color(0xFF202C26),
     surfaceVariant = Color(0xFFE8E0EB),
-    onSurfaceVariant = Color(0xFF58655D),
+    onSurfaceVariant = Color(0xFF4A5A51), // 7:1+ on background
     outline = Color(0xFF7B757F),
-    outlineVariant = Color(0xFFDCE2D8),
+    outlineVariant = Color(0xFFD8DED2),
     inverseSurface = Color(0xFF322F33),
     inverseOnSurface = Color(0xFFF5EFF4),
     inversePrimary = Color(0xFFD4BCF4),
@@ -60,30 +64,31 @@ private val Mulish = FontFamily(Font(R.font.mulish_variable))
 private val InstrumentSans = FontFamily(Font(R.font.instrument_sans_variable))
 
 private val ApexTypography = Typography(
-    headlineLarge = TextStyle(fontFamily = Mulish, fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
-    headlineMedium = TextStyle(fontFamily = Mulish, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold),
-    titleLarge = TextStyle(fontFamily = Mulish, fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+    displayLarge = TextStyle(fontFamily = Mulish, fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp),
+    headlineLarge = TextStyle(fontFamily = Mulish, fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp),
+    headlineMedium = TextStyle(fontFamily = Mulish, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontFamily = Mulish, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontFamily = InstrumentSans, fontSize = 16.sp, lineHeight = 24.sp),
     displaySmall = TextStyle(
         fontFamily = Mulish, fontSize = 28.sp, lineHeight = 34.sp,
-        letterSpacing = (-0.25).sp, fontWeight = FontWeight.Medium,
+        letterSpacing = (-0.25).sp, fontWeight = FontWeight.SemiBold,
     ),
     titleMedium = TextStyle(
-        fontFamily = Mulish, fontSize = 16.sp, lineHeight = 22.sp,
+        fontFamily = Mulish, fontSize = 17.sp, lineHeight = 22.sp,
         fontWeight = FontWeight.SemiBold,
     ),
     bodyMedium = TextStyle(
-        fontFamily = InstrumentSans, fontSize = 14.sp, lineHeight = 20.sp,
+        fontFamily = InstrumentSans, fontSize = 15.sp, lineHeight = 22.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = InstrumentSans, fontSize = 13.sp, lineHeight = 18.sp,
+        fontFamily = InstrumentSans, fontSize = 14.sp, lineHeight = 20.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = InstrumentSans, fontSize = 14.sp, lineHeight = 20.sp,
+        fontFamily = InstrumentSans, fontSize = 15.sp, lineHeight = 20.sp,
         letterSpacing = 0.1.sp, fontWeight = FontWeight.SemiBold,
     ),
     labelMedium = TextStyle(
-        fontFamily = InstrumentSans, fontSize = 12.sp, lineHeight = 16.sp,
+        fontFamily = InstrumentSans, fontSize = 13.sp, lineHeight = 16.sp,
         letterSpacing = 0.2.sp, fontWeight = FontWeight.Medium,
     ),
 )

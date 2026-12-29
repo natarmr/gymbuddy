@@ -74,7 +74,7 @@ fun CameraScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            // Header: back, title, fps + diagnostics pill
+            // Session header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -90,7 +90,7 @@ fun CameraScreen(
                     )
                     Text(
                         snapshot.exercise.replace('-', ' ').replaceFirstChar { it.uppercase() }
-                            + " · " + snapshot.exerciseStatus,
+                            + " · " + snapshot.exerciseStatus.lowercase().replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.onSurfaceVariant,
                     )
@@ -106,8 +106,8 @@ fun CameraScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF16251F)),
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF1B2721)),
             ) {
                 if (snapshot.mode == "video") {
                     AndroidView(
@@ -136,7 +136,7 @@ fun CameraScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        when (snapshot.mode) { "video" -> "VIDEO REVIEW"; "camera" -> "CAMERA"; else -> "DEMO · ${snapshot.mode.uppercase()}" },
+                        when (snapshot.mode) { "video" -> "Video review"; "camera" -> "Camera"; else -> "Demo · ${snapshot.mode}" },
                         color = Color.White,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -156,7 +156,7 @@ fun CameraScreen(
 
                 // Dashed body guide (hidden while showing a decoded video frame)
                 if (snapshot.mode == "camera" && !snapshot.fullBodyInView) {
-                    val guideColor = if (snapshot.fullBodyInView) Color(0xFF4CAF50) else Color(0xFFB7D8C6)
+                    val guideColor = Color(0xFFB4C8BB)
                     Canvas(modifier = Modifier.size(220.dp, 320.dp).align(Alignment.Center)) {
                         val rect = Size(size.width, size.height)
                         drawRoundRect(
@@ -169,7 +169,7 @@ fun CameraScreen(
                     }
                     Text(
                         "Step back until your\nwhole body is visible",
-                        color = Color(0xFFE8E0EB),
+                        color = Color(0xFFF1F5EF),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.align(Alignment.Center),
@@ -183,7 +183,7 @@ fun CameraScreen(
                             .fillMaxWidth()
                             .align(Alignment.TopCenter)
                             .padding(top = 52.dp, start = 16.dp, end = 16.dp)
-                            .background(Color(0xCC1D1B2E), RoundedCornerShape(12.dp))
+                            .background(Color(0xDD202923), RoundedCornerShape(10.dp))
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
                         Text(
@@ -229,14 +229,14 @@ fun CameraScreen(
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter)
                             .padding(16.dp)
-                            .background(Color.White, RoundedCornerShape(16.dp))
+                            .background(colors.surfaceContainerLowest, RoundedCornerShape(12.dp))
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         if (bannerTitle != null) {
-                            Text(bannerTitle, style = MaterialTheme.typography.titleMedium, color = Color(0xFF1D1B1E))
+                            Text(bannerTitle, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                         }
                         if (bannerBody != null) {
-                            Text(bannerBody, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF4A454E))
+                            Text(bannerBody, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                         }
                     }
                 }
@@ -248,12 +248,17 @@ fun CameraScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.secondaryContainer, RoundedCornerShape(24.dp))
+                    .background(colors.surfaceContainerLowest, RoundedCornerShape(16.dp))
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Box(Modifier.size(4.dp, 32.dp).background(colors.primary, RoundedCornerShape(2.dp)))
+                Spacer(Modifier.size(12.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${snapshot.repCount}", style = MaterialTheme.typography.headlineLarge)
+                    Text(
+                        if (snapshot.holdSeconds > 0) "${snapshot.holdSeconds.toInt()}s" else "${snapshot.repCount}",
+                        style = MaterialTheme.typography.headlineLarge,
+                    )
                     Text("reps", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
                 Box(
@@ -332,7 +337,7 @@ private fun ModeSegmented(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surfaceContainer, RoundedCornerShape(999.dp))
+            .background(colors.surfaceContainer, RoundedCornerShape(10.dp))
             .padding(4.dp),
     ) {
         modes.forEach { (label, selected) ->
@@ -340,7 +345,7 @@ private fun ModeSegmented(
                 modifier = Modifier
                     .weight(1f)
                     .then(
-                        if (selected) Modifier.background(Color.White, RoundedCornerShape(999.dp))
+                        if (selected) Modifier.background(colors.surfaceContainerLowest, RoundedCornerShape(8.dp))
                         else Modifier,
                     )
                     .clickable { onSelect(label) }

@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.heracles.coach.R
 
 @Composable
@@ -49,13 +50,19 @@ fun ProgressScreen(
         ) {
             Text("Progress", style = MaterialTheme.typography.displaySmall, color = colors.onSurface)
             Text(
-                "Your latest session, at a glance",
+                "Your latest Trainer session",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
             )
             Spacer(Modifier.height(24.dp))
 
-            StatCard("Reps completed", "${snapshot.repCount}")
+            Column(
+                Modifier.fillMaxWidth().background(colors.surfaceContainerLow, RoundedCornerShape(16.dp)).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Reps completed", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text("${snapshot.repCount}", style = MaterialTheme.typography.headlineLarge.copy(fontSize = 48.sp, lineHeight = 52.sp, fontFeatureSettings = "tnum"), color = colors.onSurface)
+            }
             Spacer(Modifier.height(12.dp))
             TextButton(onClick = { showDetails = !showDetails }) {
                 Text(if (showDetails) "Hide session details" else "Show session details")
@@ -71,7 +78,7 @@ fun ProgressScreen(
             }
 
             Spacer(Modifier.height(24.dp))
-            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
                 Text("Coaching settings")
             }
             Spacer(Modifier.height(16.dp))

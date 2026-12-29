@@ -60,32 +60,36 @@ object FormRules {
         lowConfidenceFrames: Int = 0,
         definition: com.heracles.coach.core.exercises.ExerciseDefinition = SQUAT,
     ): FormVerdict {
-        val minDepth = definition.faultRules["shallow_depth"]?.get("min_depth_deg") ?: DEPTH_MIN_DEG
-        val minTempo = definition.faultRules["fast_tempo"]?.get("min_s") ?: FAST_TEMPO_MIN_S
-        val leanFrames = definition.faultRules["forward_lean"]?.get("consecutive_frames")?.toInt()
-            ?: LEAN_CONSECUTIVE_FRAMES
+        val rules = definition.faultRules
+        val minDepth = rules["shallow_depth"]?.get("min_depth_deg") ?: DEPTH_MIN_DEG
+        val minTempo = rules["fast_tempo"]?.get("min_s") ?: FAST_TEMPO_MIN_S
+        val leanRule = rules["forward_lean"]
+        val leanFrames = leanRule?.get("consecutive_frames")?.toInt() ?: LEAN_CONSECUTIVE_FRAMES
+        val leanAbs = (leanRule?.get("threshold_deg") ?: LEAN_ABSOLUTE_THRESHOLD_DEG).toDouble()
+        val leanDelta = (leanRule?.get("baseline_delta_deg") ?: LEAN_DELTA_THRESHOLD_DEG).toDouble()
 
         // 1. Camera / confidence gate first: never grade a poorly tracked rep.
         if (lowConfidenceFrames >= LOW_CONFIDENCE_FRAMES || features.confidence < MIN_CONFIDENCE) {
             return FormVerdict.LowConfidence
         }
-        // 2. Depth.
-        if (!features.valid || features.depthDeg < minDepth) {
+        // 2. Depth / range of motion (only if configured for this exercise).
+        if (rules.containsKey("shallow_depth") && (!features.valid || features.depthDeg < minDepth)) {
             return FormVerdict.Wrong(CueId.WRONG_DEPTH)
         }
-        // 3. Forward lean, supported by consecutive frames to reject jitter.
-        if (features.torsoLeanDeg > leanThreshold(baselineLeanDeg) &&
-            leanConsecutiveFrames >= leanFrames
+        // 3. Forward lean / sway (only if configured for this exercise).
+        if (leanRule != null && features.torsoLeanDeg.toDouble() > max(
+                leanAbs, (baselineLeanDeg ?: 0.0) + leanDelta
+            ) && leanConsecutiveFrames >= leanFrames
         ) {
             return FormVerdict.Wrong(CueId.WRONG_FORWARD_LEAN)
         }
-        // 4. Knee drift / valgus proxy.
+        // 4. Knee drift / valgus proxy (only if configured for this exercise).
         val drift = features.kneeDriftDeg
-        if (drift != null && abs(drift) >= DRIFT_MAX_ABS_DEG) {
+        if (rules.containsKey("knee_drift") && drift != null && abs(drift) >= DRIFT_MAX_ABS_DEG) {
             return FormVerdict.Wrong(CueId.WRONG_KNEE_DRIFT)
         }
         // 5. Tempo.
-        if (features.tempoSec < minTempo) {
+        if (rules.containsKey("fast_tempo") && features.tempoSec < minTempo) {
             return FormVerdict.Wrong(CueId.WRONG_TEMPO)
         }
         return FormVerdict.Correct

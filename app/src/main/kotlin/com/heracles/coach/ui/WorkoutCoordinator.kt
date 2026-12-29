@@ -61,6 +61,7 @@ data class UiSnapshot(
     /** 0..1 while a local video is being analyzed; null when idle. */
     val analysisProgress: Float? = null,
     val analysisComplete: Boolean = false,
+    val holdSeconds: Double = 0.0,
     val exercise: String = "squat",
     val exerciseStatus: String = "VALIDATED",
 )
@@ -368,6 +369,7 @@ class WorkoutCoordinator(
             videoFrame = videoFrame,
             analysisProgress = analysisProgress,
             analysisComplete = analysisComplete,
+            holdSeconds = engine.holdSeconds,
             exercise = settings.exercise,
             exerciseStatus = com.heracles.coach.core.exercises.defaultRegistry.select(settings.exercise).status.wire,
             droppedFrames = stats.droppedFrames + (camera?.droppedFrames?.get() ?: 0L),

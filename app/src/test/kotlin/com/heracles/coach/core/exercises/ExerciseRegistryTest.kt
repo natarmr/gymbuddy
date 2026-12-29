@@ -8,14 +8,18 @@ import org.junit.Test
 
 class ExerciseRegistryTest {
     @Test
-    fun squatIsOnlyValidatedExercise() {
+    fun calibratedExercisesAreValidatedAndOthersExperimental() {
         val registry = defaultRegistry
-        val squat = registry.select("squat")
-        assertEquals(ExerciseStatus.VALIDATED, squat.status)
-        assertTrue(squat.countsReps)
-        registry.list().filter { it.name != "squat" }.forEach {
-            assertEquals(ExerciseStatus.EXPERIMENTAL, it.status)
+        val validated = setOf("squat", "bicep-curl", "push-up", "plank", "side-plank")
+        registry.list().forEach {
+            val expected = if (it.name in validated) ExerciseStatus.VALIDATED else ExerciseStatus.EXPERIMENTAL
+            assertEquals("${it.name} status", expected, it.status)
         }
+        assertTrue(registry.select("squat").countsReps)
+        assertTrue(registry.select("bicep-curl").countsReps)
+        assertTrue(registry.select("push-up").countsReps)
+        assertFalse(registry.select("plank").countsReps)
+        assertFalse(registry.select("side-plank").countsReps)
     }
 
     @Test

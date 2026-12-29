@@ -80,6 +80,9 @@ class WorkoutEngine(
         private set
     var latestRepFeatures: RepFeatures? = null
         private set
+    /** Elapsed hold seconds for non-rep exercises (plank, side plank, calf raise). */
+    var holdSeconds: Double = 0.0
+        private set
     /** Full angle snapshot of the latest frame, forwarded to cloud verification. */
     var latestAngles: Map<String, Double> = emptyMap()
         private set
@@ -124,6 +127,14 @@ class WorkoutEngine(
         }
         val previousPhase = phase
         phase = assessment.phase
+        if (!definition.countsReps) {
+            if (phase == RepPhase.HOLD || phase == RepPhase.BOTTOM || phase == RepPhase.STANDING) {
+                if (previousPhase == RepPhase.PAUSED) holdSeconds = 0.0
+                holdSeconds += 0.1
+            } else if (phase == RepPhase.PAUSED) {
+                holdSeconds = 0.0
+            }
+        }
 
         // A new descent invalidates any in-flight audio from the previous rep.
         var cancelPendingCue = false
@@ -236,6 +247,7 @@ class WorkoutEngine(
                 audioStartMs = latencyStats.audioStats().p95,
                 frameAgeMs = frame.frameAgeMs,
             ),
+            holdS = if (definition.countsReps) null else holdSeconds,
         )
         return WorkoutTick(hud, cueDecision, repCompleted, verdict, cueRequest, cancelPendingCue)
     }

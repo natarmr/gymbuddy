@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.heracles.coach.core.exercises.ExerciseDefinition
@@ -74,12 +73,11 @@ fun ExerciseGridScreen(
                         modifier = Modifier
                             .height(96.dp)
                             .background(
-                                if (selected) colors.primaryContainer else colors.surfaceContainerLow,
+                                if (selected) colors.primaryContainer else colors.surfaceContainerLowest,
                                 RoundedCornerShape(16.dp),
                             )
                             .then(
-                                if (selected) Modifier
-                                else Modifier.border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)),
+                                Modifier.border(1.dp, if (selected) colors.primary else colors.outlineVariant, RoundedCornerShape(16.dp)),
                             )
                             .clickable { onSelect(exercise.name) }
                             .padding(12.dp),
@@ -88,8 +86,8 @@ fun ExerciseGridScreen(
                     ) {
                         Text(
                             exercise.displayCode(),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (selected) colors.onPrimaryContainer else colors.primary,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (selected) colors.primary else colors.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(

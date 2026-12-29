@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.heracles.coach.core.feedback.CueCatalog
 import com.heracles.coach.core.model.CueId
 import com.heracles.coach.data.settings.SarvamLanguages
@@ -246,6 +247,7 @@ fun LanguageSettingsScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
                 ) { Text(if (testing) "Preparing…" else "Test voice") }
 
                 if (testResult.isNotBlank()) {

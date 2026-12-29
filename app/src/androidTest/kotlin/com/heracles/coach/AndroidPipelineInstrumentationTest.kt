@@ -47,10 +47,13 @@ class AndroidPipelineInstrumentationTest {
     fun yuvToRgbaConverterProducesExpectedRedPixel() {
         val reader = ImageReader.newInstance(16, 16, ImageFormat.YUV_420_888, 2)
         val writer = android.media.ImageWriter.newInstance(reader.surface, 16, 16)
-        val bitmap = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888).apply {
-            eraseColor(android.graphics.Color.RED)
+        val input = writer.dequeueInputImage()
+        input.planes.forEach { plane ->
+            plane.buffer.rewind()
+            while (plane.buffer.hasRemaining()) plane.buffer.put(0)
+            plane.buffer.rewind()
         }
-        writer.queueInputImage(android.media.Image.createFromBitmap(bitmap))
+        writer.queueInputImage(input)
         val image = reader.acquireLatestImage()
         assertNotNull("YUV frame must be available from ImageWriter", image)
         image!!

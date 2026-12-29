@@ -29,6 +29,11 @@ app/src/main/assets/path_a/
 .DS_Store
 Thumbs.db
 
+# Video validation inputs & large derived reports (commit only replay_* fixtures under app/src/test/resources)
+videos/
+validation/fixtures/
+validation/report.md
+
 # Logs / diagnostics exports
 *.jsonl
 logs/

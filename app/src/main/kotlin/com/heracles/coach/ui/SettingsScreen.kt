@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.heracles.coach.BuildConfig
 import com.heracles.coach.data.settings.SarvamMode
 import com.heracles.coach.data.settings.SettingsRepository
@@ -143,12 +144,13 @@ fun SettingsScreen(
                     saved = true
                 },
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
             ) {
                 Text("Save settings")
             }
             if (saved) Text("Saved.", style = MaterialTheme.typography.bodyMedium, color = colors.primary)
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+            Button(onClick = onBack, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) { Text("Back") }
         }
         BottomNavBar(activeTab = HomeTab.PROGRESS, onTabChange = { _ -> }, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }

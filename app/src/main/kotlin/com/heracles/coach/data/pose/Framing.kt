@@ -9,8 +9,11 @@ object FramingChecker {
     const val KNEE_VISIBILITY_MIN = 0.3f
     const val ANKLE_VISIBILITY_MIN = 0.3f
 
-    /** Floor/lying exercises: whole body is along the ground, head may be out of frame. */
-    val FLOOR_EXERCISES = setOf("push-up", "plank", "bicep-curl", "overhead-press")
+    /** Floor/lying exercises: head may be out of frame; hips + far joint suffice. */
+    val FLOOR_EXERCISES = setOf(
+        "push-up", "plank", "side-plank", "hip-thrust", "sit-up",
+        "bicep-curl", "overhead-press", "shoulder-press",
+    )
 
     /**
      * Exercise-aware framing check.

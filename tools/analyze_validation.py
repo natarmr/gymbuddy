@@ -28,7 +28,7 @@ HOLD_EXERCISES = {"plank", "calf-raise", "side-plank"}
 # Hand-verified against production PhaseMachine/RepCounter replay (EMA 0.4, dwell 3-4).
 # New exercises fall back to the plateau heuristic below until calibrated.
 CALIBRATION = {
-    "bicep-curl": (85, 125, 3),
+    "bicep-curl": (90, 125, 3),
     "push-up": (90, 160, 2),
     "plank": (140, 170, 0),
     "side-plank": (140, 178, 0),

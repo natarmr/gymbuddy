@@ -2,7 +2,6 @@ package com.heracles.coach.data.camera
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import com.heracles.coach.data.pose.PoseFrame
 import com.heracles.coach.data.pose.PoseSource
@@ -20,8 +19,8 @@ import java.nio.ByteBuffer
 
 /**
  * On-device video analysis: copies the picked URI into app-private storage,
- * samples frames with MediaMetadataRetriever, runs pose + grading locally.
- * No bytes are uploaded anywhere.
+ * decodes frames sequentially with MediaCodec (normal and fragmented MP4),
+ * and runs pose + grading locally. No bytes are uploaded anywhere.
  */
 class UploadedVideoAnalyzer(
     private val context: Context,
@@ -31,7 +30,6 @@ class UploadedVideoAnalyzer(
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + Job())
     private var currentJob: Job? = null
-    private val rgbaBuffer: ByteBuffer = ByteBuffer.allocateDirect(640 * 480 * 4)
 
     fun analyze(
         uri: Uri,
@@ -42,52 +40,44 @@ class UploadedVideoAnalyzer(
     ) {
         currentJob?.cancel()
         currentJob = scope.launch {
-            val retriever = MediaMetadataRetriever()
-            try {
-                onProgress(0f)
-                val localFile = copyToPrivateStorage(uri)
-                retriever.setDataSource(localFile.absolutePath)
-                val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-                    ?.toLongOrNull() ?: 0L
-                if (durationMs <= 0L) {
-                    onError("Could not read video duration.")
-                    return@launch
-                }
-                poseSource.warmUp()
-                val stepMs = 100L // 10 fps sampling — balanced speed and rep coverage
-                val maxFrames = 600
-                var count = 0
-                var t = 0L
-                while (t <= durationMs && count < maxFrames && isActive) {
-                    val bitmap = retriever.getFrameAtTime(
-                        t * 1000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                    )
-                    if (bitmap != null) {
-                        val scaled = if (bitmap.width != 640 || bitmap.height != 480) {
-                            Bitmap.createScaledBitmap(bitmap, 640, 480, true)
-                        } else {
-                            bitmap
-                        }
-                        rgbaBuffer.clear()
-                        scaled.copyPixelsToBuffer(rgbaBuffer)
-                        rgbaBuffer.flip()
+            val localFile = copyToPrivateStorage(uri)
+            VideoFrameDecoder(localFile.absolutePath).use { decoder ->
+                try {
+                    onProgress(0f)
+                    val durationMs = decoder.durationUs / 1000L
+                    poseSource.warmUp()
+                    val stepUs = 100_000L // 10 fps sampling — balanced speed and rep coverage
+                    val maxFrames = 600
+                    val rgba = ByteBuffer.allocateDirect(640 * 480 * 4)
+                    val bitmap = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+                    var nextSampleUs = 0L
+                    var count = 0
+                    while (count < maxFrames && isActive) {
+                        val ptsUs = decoder.nextFrameAtOrAfter(nextSampleUs, rgba) ?: break
+                        nextSampleUs = ptsUs + stepUs
                         val started = System.currentTimeMillis()
-                        val poseFrame = poseSource.estimatePose(rgbaBuffer, 640, 480, 0, started)
-                        val enriched = poseFrame.copy(latencyMs = (System.currentTimeMillis() - started).toDouble())
+                        val poseFrame = poseSource.estimatePose(
+                            rgba, 640, 480, decoder.rotationDegrees, ptsUs / 1000L,
+                        )
+                        val enriched = poseFrame.copy(
+                            latencyMs = (System.currentTimeMillis() - started).toDouble(),
+                        )
+                        rgba.rewind()
+                        bitmap.copyPixelsFromBuffer(rgba)
                         val tick = engine.onPoseFrame(enriched)
-                        onFrame(scaled, enriched, tick)
+                        onFrame(bitmap, enriched, tick)
                         count++
-                        onProgress((t.toFloat() / durationMs).coerceIn(0f, 1f))
+                        if (durationMs > 0L) {
+                            onProgress((ptsUs / 1000L).toFloat() / durationMs.toFloat())
+                        } else {
+                            onProgress(count.toFloat() / maxFrames.toFloat())
+                        }
                     }
-                    t += stepMs
+                    onProgress(1f)
+                    onComplete(count)
+                } catch (error: Exception) {
+                    onError("Video analysis failed: ${error.message}")
                 }
-                onProgress(1f)
-                onComplete(count)
-            } catch (error: Exception) {
-                onError("Video analysis failed: ${error.message}")
-            } finally {
-                try { retriever.release() } catch (_: Exception) {}
             }
         }
     }

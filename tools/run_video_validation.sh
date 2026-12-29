@@ -5,7 +5,6 @@ cd "$(dirname "$0")/.."
 ADB="${ANDROID_HOME:-/home/zirmythen/.local/share/android-sdk}/platform-tools/adb"
 APP=com.heracles.coach
 GRADLE_JAVA="$HOME/.local/share/mise/installs/java/21.0.13.1+2.0.LTS"
-EXT="/sdcard/Android/data/$APP/files/validation"
 
 JAVA_HOME="$GRADLE_JAVA" ANDROID_HOME="${ANDROID_HOME:-/home/zirmythen/.local/share/android-sdk}" \
   ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest >/dev/null
@@ -27,6 +26,10 @@ done
 tar -C /tmp/opencode/valframes -cf - . | $ADB shell "run-as $APP sh -c 'cd files/validation/frames && tar -xf -'"
 echo "pushed frames into app-private files/validation/frames"
 
+$ADB shell "run-as $APP sh -c 'rm -rf files/validation/videos; mkdir -p files/validation/videos'"
+tar -C videos -cf - . | $ADB shell "run-as $APP sh -c 'cd files/validation/videos && tar -xf -'"
+echo "pushed videos into app-private files/validation/videos"
+
 $ADB shell am instrument -w \
   -e class com.heracles.coach.VideoValidationInstrumentationTest \
   com.heracles.coach.test/androidx.test.runner.AndroidJUnitRunner
@@ -38,3 +41,7 @@ for f in videos/*.mp4; do
   $ADB shell "run-as $APP cat files/validation/out/$name.json" > "validation/fixtures/$name.json"
   echo "pulled validation/fixtures/$name.json"
 done
+
+$ADB shell am instrument -w \
+  -e class com.heracles.coach.VideoReviewInstrumentationTest \
+  com.heracles.coach.test/androidx.test.runner.AndroidJUnitRunner

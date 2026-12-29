@@ -83,6 +83,7 @@ class WorkoutEngine(
     /** Elapsed hold seconds for non-rep exercises (plank, side plank, calf raise). */
     var holdSeconds: Double = 0.0
         private set
+    private var holdStartMs: Long? = null
     /** Full angle snapshot of the latest frame, forwarded to cloud verification. */
     var latestAngles: Map<String, Double> = emptyMap()
         private set
@@ -128,10 +129,12 @@ class WorkoutEngine(
         val previousPhase = phase
         phase = assessment.phase
         if (!definition.countsReps) {
-            if (phase == RepPhase.HOLD || phase == RepPhase.BOTTOM || phase == RepPhase.STANDING) {
-                if (previousPhase == RepPhase.PAUSED) holdSeconds = 0.0
-                holdSeconds += 0.1
-            } else if (phase == RepPhase.PAUSED) {
+            val holding = !noPerson && !partialBody && phase != RepPhase.PAUSED
+            if (holding) {
+                val start = holdStartMs ?: now.also { holdStartMs = it }
+                holdSeconds = (now - start) / 1000.0
+            } else {
+                holdStartMs = null
                 holdSeconds = 0.0
             }
         }
